@@ -158,12 +158,13 @@ class AndroidSecretStore(ctx: Context) : SecretStore {
         return g.generateKey()
     }
 
-    override fun put(value: String?, slot: String) {
-        if (value.isNullOrEmpty()) { prefs.edit().remove(slot).apply(); return }
+    // commit：寫進磁碟才回來、回傳有沒有寫成（apply 是之後才寫，失敗也不知道）。寫完再讀回來解一次確認
+    override fun put(value: String?, slot: String): Boolean = runCatching {
+        if (value.isNullOrEmpty()) return@runCatching prefs.edit().remove(slot).commit()
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val blob = c.iv + c.doFinal(value.toByteArray())
-        prefs.edit().putString(slot, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
-    }
+        prefs.edit().putString(slot, Base64.encodeToString(blob, Base64.NO_WRAP)).commit() && get(slot) == value
+    }.getOrDefault(false)
 
     override fun get(slot: String): String? = runCatching {
         val blob = Base64.decode(prefs.getString(slot, null) ?: return null, Base64.NO_WRAP)
@@ -222,6 +223,7 @@ class AndroidPlatform(private val app: Context) : Platform {
     }
 
     override fun onSessionActive(active: Boolean) { if (active) RxService.start(app) else RxService.stop(app) }
+    override fun backgroundKeepAliveActive(): Boolean = RxService.running
 
     // ---------------- 連線（綁 WiFi／車上熱點副連線） ----------------
     override val ecuAp = MutableStateFlow<String?>(null)

@@ -19,6 +19,23 @@ object Fs {
     fun writeBytes(p: Path, b: ByteArray) { p.parent?.let(::mkdirs); SystemFileSystem.sink(p).buffered().use { it.write(b) } }
     fun writeText(p: Path, s: String) { p.parent?.let(::mkdirs); SystemFileSystem.sink(p).buffered().use { it.writeString(s) } }
 
+    /**
+     * 寫成一個新檔：先寫旁邊的暫存檔、讀回一樣，才改名成 [p]。寫到一半失敗不會留下半個 [p]，也不會動到別的檔案
+     * （呼叫端要給一個還沒有人用的檔名）。
+     */
+    fun writeNew(p: Path, b: ByteArray) {
+        val dir = p.parent ?: error("no parent directory")
+        mkdirs(dir)
+        val tmp = Path(dir, p.name + ".part")
+        try {
+            SystemFileSystem.sink(tmp).buffered().use { it.write(b) }
+            check(readBytes(tmp).contentEquals(b)) { "read-back differs" }
+            SystemFileSystem.atomicMove(tmp, p)
+        } finally {
+            if (exists(tmp)) SystemFileSystem.delete(tmp, mustExist = false)
+        }
+    }
+
     /** 刪檔或整個資料夾。 */
     fun delete(p: Path) {
         if (!exists(p)) return

@@ -65,6 +65,11 @@ interface Platform {
 
     /** 連線開始／結束：Android 起停前景服務；iOS 維持背景定位讓 App 不被暫停。 */
     fun onSessionActive(active: Boolean)
+    /**
+     * [onSessionActive] 要的保活現在真的生效了嗎（Android：前景服務在跑；iOS：有定位權限、背景定位開著）。
+     * QB 開始前與第一幀送出前都問：沒生效的話，鎖屏或切到別的 App 可能讓 App 被暫停、燒錄停在一半。可能在 I/O 執行緒上叫。
+     */
+    fun backgroundKeepAliveActive(): Boolean = true
     fun keepScreenOn(on: Boolean)
 
     /** 「同步到電腦」（JVM 才有實作）。[computer] 不是 null＝跟 XB 配對過，走驗證＋加密的連線。 */
@@ -104,7 +109,8 @@ interface KeyValueStore {
 /** 密碼保管（Android Keystore／iOS Keychain）。 */
 interface SecretStore {
     fun get(slot: String = "pw"): String?
-    fun put(value: String?, slot: String = "pw")
+    /** 存（[value]＝null 或空字串是刪掉）。回傳有沒有存好：false＝沒存成，原本存的還在或已經不確定，呼叫端要告訴使用者。 */
+    fun put(value: String?, slot: String = "pw"): Boolean
 }
 
 /** 手機 GPS（XTune 同款：Phone_GPS_* 四個虛擬通道）。 */

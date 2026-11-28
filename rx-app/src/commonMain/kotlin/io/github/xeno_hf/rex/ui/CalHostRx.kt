@@ -27,8 +27,10 @@ internal fun rememberRxCalHost(work: Tuning.Work): CalHost {
     val repo = LocalRepo.current
     val rev = repo.tuning.revision.collectAsState()
     val states = work.live.states.collectAsState()
+    // 鎖表（等重讀）單獨變化也要重畫：控制項的可寫、全讀全寫的結果看它
+    val held = work.live.held.collectAsState()
     val live = repo.live.collectAsState()
-    return remember(work) { RxCalHost(repo, work, rev, states, live) }
+    return remember(work) { RxCalHost(repo, work, rev, states, live, held) }
 }
 
 internal fun rxCalColors() = CalColors(
@@ -45,6 +47,7 @@ private class RxCalHost(
     private val rev: State<Int>,
     private val states: State<Map<Int, LiveTuning.TableState>>,
     private val liveRound: State<Live?>,
+    private val heldState: State<Set<Int>>,
 ) : CalHost {
     private val session get() = work.session
     override val tune: Tune get() = work.tune
@@ -53,14 +56,16 @@ private class RxCalHost(
     override val fwCode: Int? get() = null
     override val lang: String get() = calLangTag()
     override val online: Boolean get() = repo.tuning.work === work
-    override val revision: Int get() = rev.value + states.value.hashCode()
+    override val revision: Int get() = rev.value + states.value.hashCode() + 31 * heldState.value.hashCode()
 
     override fun has(absId: Int): Boolean =
         tune.definition(absId) != null && tune.rows(absId) != null && absId !in work.unreadable
 
     override fun writable(absId: Int): Boolean = has(absId) && work.live.writable(absId)
-    override fun status(absId: Int): LiveTuning.TableState? = states.value[absId]
-    override fun held(absId: Int): Boolean = absId in work.live.held.value
+    // 回的是即時調校現在的狀態（不是畫面收集到的那一份，那份可能慢一拍）；讀一下收集的 State 只為了訂閱：
+    // 狀態、鎖表單獨變化時，直接叫這兩個函式的子畫面也會重畫
+    override fun status(absId: Int): LiveTuning.TableState? { states.value; return work.live.states.value[absId] }
+    override fun held(absId: Int): Boolean { heldState.value; return absId in work.live.held.value }
     override fun edited(absId: Int) = repo.tuning.edited(absId)
 
     override suspend fun readTables(ids: List<Int>): String? {
@@ -73,16 +78,31 @@ private class RxCalHost(
         return errors.takeIf { it.isNotEmpty() }?.joinToString("; ")
     }
 
+    override suspend fun refreshTables(ids: List<Int>): String? {
+        // 背景同步（[LiveTuning.refresh]）：保留還沒送的修改；每張都做，錯誤合在一起回報
+        val errors = ids.mapNotNull { id -> repo.tuning.refreshTable(id)?.let { "${tableTitle(id)}: $it" } }
+        return errors.takeIf { it.isNotEmpty() }?.joinToString("; ")
+    }
+
     override suspend fun writeTables(ids: List<Int>): String? {
         for (id in ids) {
-            repo.tuning.writeTable(id)
-            when (val st = work.live.states.value[id]) {
-                null, LiveTuning.TableState.Synced -> Unit
-                else -> return "${tableTitle(id)}: $st"
+            // 看這次全寫的結果（讀回不同之後背景同步會把畫面狀態改成已同步，不能當成寫進去了）
+            when (val st = repo.tuning.writeTable(id)) {
+                LiveTuning.TableState.Synced -> Unit
+                else -> return "${tableTitle(id)}: ${st ?: "not writable"}"
             }
         }
         return null
     }
+
+    override suspend fun writeSwitch(id: Int, mask: Long?): CalHost.SwitchWrite =
+        // 互斥沒過時即時調校在同一件工作裡把開關換回 ECU 上的值（[LiveTuning.writeTable] 的 revertBlocked；只換 [mask] 那幾個位元）
+        when (val st = repo.tuning.writeTable(id, revertBlocked = true, revertMask = mask)) {
+            LiveTuning.TableState.Synced -> CalHost.SwitchWrite(null)
+            is LiveTuning.TableState.Failed -> CalHost.SwitchWrite("${tableTitle(id)}: $st",
+                st.reason.takeIf { it.startsWith(LiveTuning.INTERLOCK) }?.removePrefix(LiveTuning.INTERLOCK))
+            else -> CalHost.SwitchWrite("${tableTitle(id)}: ${st ?: "not writable"}")
+        }
 
     override suspend fun command(index: Int, sub: Int, value: Long, bytes: Int): String? {
         if (!online) return CalText.get("cal_need_online", lang)

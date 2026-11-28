@@ -77,6 +77,7 @@ kotlin {
             dependencies {
                 api(project(":rx-session"))
                 api(project(":xb-link"))
+                implementation(project(":xb-container"))
                 api("org.jetbrains.compose.runtime:runtime:1.12.2")
                 api("org.jetbrains.compose.foundation:foundation:1.12.2")
                 api("org.jetbrains.compose.material3:material3:1.9.0")

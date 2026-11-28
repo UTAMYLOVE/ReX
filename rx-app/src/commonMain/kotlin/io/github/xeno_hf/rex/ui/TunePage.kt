@@ -35,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -69,6 +70,7 @@ import xb.tune.TableDef
 import xb.tune.TableKind
 import xb.tune.TableList
 import xb.tune.Tune
+import xb.calui.unreadable
 import xb.calui.usable
 
 /**
@@ -85,7 +87,8 @@ fun TuneScreen() {
     val conn by repo.state.collectAsState()
     var viewOnly by remember { mutableStateOf(false) }
     val s = st
-    if (s is Tuning.State.Ready) { TuneEditor(s.work); return }
+    // 每一份調校工作各有一份編輯器的畫面狀態（開著的功能專頁、對話框、準備好的原廠還原）：換了一份工作（重新開始調校，可能是另一台 ECU）就整個重來
+    if (s is Tuning.State.Ready) { key(s.work) { TuneEditor(s.work) }; return }
     if (viewOnly) {
         Column(Modifier.fillMaxSize()) {
             TextButton(onClick = { viewOnly = false }, modifier = Modifier.padding(horizontal = 6.dp)) { Text("‹ " + stringResource(R.string.tune_title), fontSize = 13.sp) }
@@ -124,12 +127,100 @@ fun TuneScreen() {
             else -> Unit
         }
         val busy = s == Tuning.State.Opening || s is Tuning.State.Reading
-        Button(onClick = { repo.tuning.start() }, enabled = connected && !busy) { Text(stringResource(R.string.tune_start)) }
+        // QB 燒錄中（含燒完等登入、逐表核對的那一段）不開始調校
+        val qbBurning by repo.qbBurning.collectAsState()
+        Button(onClick = { repo.tuning.start() }, enabled = connected && !busy && !qbBurning) { Text(stringResource(R.string.tune_start)) }
         if (!connected) Text(stringResource(R.string.tune_connect_first), color = RxColors.muted, fontSize = 12.sp)
         val packs = remember(s) { repo.tuning.packs() }
         Text(if (packs.isEmpty()) stringResource(R.string.tune_packs_none) else stringResource(R.string.tune_packs, packs.joinToString("、")), color = RxColors.muted, fontSize = 12.sp)
         OutlinedButton(onClick = { viewOnly = true }) { Text(stringResource(R.string.tune_view_only)) }
+        XTuneImport(enabled = !busy)
+        QuickBurnSection(connected && !busy)
     }
+}
+
+/**
+ * QB 整顆燒錄（實驗功能）：先勾「我了解並自行承擔風險」才出現；下載並檢查 → 顯示要燒的內容 → 確認才燒。
+ * 燒錄中整個區塊只顯示進度（[io.github.xeno_hf.rex.QuickBurnFlow.run] 在 App 層跑，離開畫面也會做完）。
+ */
+@Composable
+private fun QuickBurnSection(connected: Boolean) {
+    val repo = LocalRepo.current
+    val qb = repo.qb
+    val st by qb.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var consent by remember { mutableStateOf(repo.platform.kv.getBoolean("qbConsent", false)) }
+    Spacer(Modifier.height(6.dp))
+    Text(stringResource(R.string.qb_title), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+    Text(stringResource(R.string.qb_consent), color = RxColors.muted, fontSize = 12.sp, lineHeight = 17.sp)
+    val burning = st is io.github.xeno_hf.rex.QuickBurnFlow.State.Burning
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(consent, enabled = !burning, onCheckedChange = { consent = it; repo.platform.kv.putBoolean("qbConsent", it); if (!it) qb.cancel() })
+        Text(stringResource(R.string.qb_understand), fontSize = 13.sp)
+    }
+    if (!consent && !burning) return
+    when (val x = st) {
+        io.github.xeno_hf.rex.QuickBurnFlow.State.Preparing -> { Text(stringResource(R.string.qb_preparing), fontSize = 13.sp); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        is io.github.xeno_hf.rex.QuickBurnFlow.State.Ready -> {
+            val o = x.offer
+            Text(stringResource(R.string.qb_offer, o.vehicle, o.firmware, o.stock, o.fromC?.toString() ?: "?", o.toC, o.groups, o.minutes),
+                color = RxColors.warn, fontSize = 13.sp, lineHeight = 19.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 燒錄在 App 層的 scope 跑：離開畫面不會中斷
+                Button(onClick = { repo.scope.launch { qb.run(o) } }) { Text(stringResource(R.string.qb_go)) }
+                OutlinedButton(onClick = { qb.cancel() }) { Text(stringResource(R.string.qb_cancel)) }
+            }
+        }
+        is io.github.xeno_hf.rex.QuickBurnFlow.State.Burning -> {
+            Text(stringResource(R.string.qb_burning, x.done, x.total), color = RxColors.warn, fontSize = 13.sp, lineHeight = 19.sp)
+            LinearProgressIndicator(progress = { if (x.total > 0) x.done.toFloat() / x.total else 0f }, modifier = Modifier.fillMaxWidth())
+        }
+        is io.github.xeno_hf.rex.QuickBurnFlow.State.Done -> Text(
+            stringResource(R.string.qb_done) + if (x.differs.isEmpty()) "" else "\n" + stringResource(R.string.qb_differs, x.differs.joinToString("、")),
+            fontSize = 13.sp, lineHeight = 19.sp)
+        is io.github.xeno_hf.rex.QuickBurnFlow.State.Failed -> Text(
+            if (x.burned) stringResource(R.string.qb_failed, x.reason) else stringResource(R.string.qb_err, x.reason),
+            color = RxColors.danger, fontSize = 13.sp, lineHeight = 19.sp)
+        else -> Unit
+    }
+    if (st !is io.github.xeno_hf.rex.QuickBurnFlow.State.Ready && !burning && st != io.github.xeno_hf.rex.QuickBurnFlow.State.Preparing) {
+        // 準備在 App 層跑（[io.github.xeno_hf.rex.QuickBurnFlow.prepare]）：離開這一頁、轉向不會把它取消
+        OutlinedButton(enabled = connected, onClick = { qb.prepare() }) { Text(stringResource(R.string.qb_prepare)) }
+    }
+}
+
+/**
+ * 匯入使用者自己的 XTune 安裝檔（金鑰＋定義檔）：之後手機自己就能做調校包，不必先跟 XB 同步。
+ * 安裝檔先複製到 App 私有資料夾再讀（上百 MB，不讀進記憶體），讀完就刪。
+ */
+@Composable
+private fun XTuneImport(enabled: Boolean) {
+    val repo = LocalRepo.current
+    val sum by repo.xtune.summary.collectAsState()
+    val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val dest = remember { kotlinx.io.files.Path(repo.platform.cacheDir, "xtune-import.xapk") }
+    val pick = rememberFileCopyPicker(dest) { _ ->
+        importing = true; msg = null
+        scope.launch {
+            val err = repo.xtune.import(dest)
+            msg = if (err == null) Strings.get(R.string.xt_done) to false else Strings.get(R.string.xt_err, err) to true
+            importing = false
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(stringResource(R.string.xt_title), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+    Text(stringResource(R.string.xt_hint), color = RxColors.muted, fontSize = 12.sp, lineHeight = 17.sp)
+    Text(
+        if (sum.keys && sum.definitions > 0) stringResource(R.string.xt_status, sum.definitions, sum.platforms.joinToString(" / ").ifEmpty { "—" })
+        else stringResource(R.string.xt_none),
+        color = RxColors.muted, fontSize = 12.sp,
+    )
+    OutlinedButton(enabled = enabled && !importing, onClick = { pick() }) {
+        Text(stringResource(if (importing) R.string.xt_importing else R.string.xt_import))
+    }
+    msg?.let { (t, bad) -> Text(t, color = if (bad) RxColors.danger else RxColors.muted, fontSize = 12.sp, lineHeight = 17.sp) }
 }
 
 /** 選取：左上到右下（含）。 */
@@ -167,9 +258,12 @@ private fun TuneEditor(work: Tuning.Work) {
     }
 }
 
-/** 一個功能專頁可以用的表：調校包裡有、ECU 上讀得到。 */
+/** 一個功能專頁可以用的表：調校包裡有、ECU 上讀得到，而且是那一頁以為的那一張（[xb.tune.CalTableNames]：別的平台同號可能是別的設定）。 */
 private fun itemTables(work: Tuning.Work, item: CalItems.Item): List<Int> =
-    item.tables.filter { work.tune.definition(it) != null && work.tune.rows(it) != null && it !in work.unreadable }
+    item.tables.filter {
+        work.tune.definition(it) != null && work.tune.rows(it) != null && it !in work.unreadable &&
+            xb.tune.CalTableNames.matches(item.page, work.session.node, it, work.tune.definition(it)?.name)
+    }
 
 /** 功能選單（XTune 的調校選單：群組 → 項目）。 */
 @OptIn(ExperimentalLayoutApi::class)
@@ -177,7 +271,12 @@ private fun itemTables(work: Tuning.Work, item: CalItems.Item): List<Int> =
 private fun FeatureMenu(work: Tuning.Work, host: xb.calui.CalHost, onPick: (CalItems.Item) -> Unit) {
     val lang = langTag()
     val items = remember(work) { CalItems.items(work.session.node, work.tune.file.modelId, work.tune.file.tableId.trim()) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
+    // 開不了、而原因是「開始調校時沒讀到」的項目：點了在這裡講是哪幾張表（不然只是灰掉，看不出原因）
+    var note by remember(work) { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize()) {
+    // 說明固定在選單上方、不跟著選單捲：捲到下面的群組點了也看得到
+    note?.let { Text(it, color = RxColors.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) }
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
         for (g in CalItems.Group.entries) {
             val inGroup = items.filter { it.group == g }
             if (inGroup.isEmpty()) continue
@@ -185,16 +284,20 @@ private fun FeatureMenu(work: Tuning.Work, host: xb.calui.CalHost, onPick: (CalI
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (it in inGroup) {
                     val ready = host.usable(it)
+                    val unread = if (ready) emptyList() else host.unreadable(it)
+                    val why = if (unread.isEmpty()) null
+                        else stringResource(R.string.tune_item_unreadable, CalItems.name(it.key, lang), unread.joinToString("、") { id -> work.tune.definition(id)?.name ?: "#$id" })
                     val shape = RoundedCornerShape(10.dp)
                     Column(
                         Modifier.width(104.dp).background(RxColors.card, shape).border(1.dp, RxColors.line, shape)
-                            .clickable(enabled = ready) { onPick(it) }.padding(10.dp),
+                            .clickable(enabled = ready || why != null) { if (ready) onPick(it) else note = why }.padding(10.dp),
                     ) {
                         Text(CalItems.name(it.key, lang), fontSize = 13.sp, color = if (ready) RxColors.text else RxColors.muted, maxLines = 2, lineHeight = 17.sp)
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -216,13 +319,29 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
     var showAll by remember { mutableStateOf(repo.platform.kv.getBoolean("tuneShowAll", false)) }
     val groups = remember(rev, showAll, lang) { TableList.groups(tune, work.opened.labels, lang, showAll, "") { it.absId !in work.unreadable } }
     val order = remember(groups, item, ids) { ids ?: item?.let { itemTables(work, it) } ?: groups.flatMap { g -> g.tables.map { it.def.absId } } }
-    var selTable by remember(item, ids) { mutableStateOf(order.firstOrNull() ?: 1) }
-    val def = tune.definition(selTable) ?: tune.definition(order.firstOrNull() ?: -1)
+    // 功能專頁的表格（[item]）、功能專頁裡嵌的表格（[ids]）：只能用給的那幾張表。一張都沒有就說沒有表，不退回別的表（之前會落到第 1 張）
+    val restricted = item != null || ids != null
+    var selTable by remember(item, ids) { mutableStateOf(order.firstOrNull() ?: if (restricted) -1 else 1) }
+    val def = xb.calui.embeddedTable(selTable, order, restricted)?.let { tune.definition(it) }
+        ?: if (restricted) null else tune.definition(order.firstOrNull() ?: -1)
     var sel by remember(selTable) { mutableStateOf(Sel(0, 0, 0, 0)) }
+    // 打開表時：不確定、或鎖著等重讀的表在背景整張重讀換進編輯器（同 XB 的 TableEditor；狀態變了再試一次）
+    val prepareId = def?.absId
+    LaunchedEffect(prepareId, prepareId in held, prepareId?.let { states[it] }) { prepareId?.let { work.live.prepare(it) } }
     var range by remember { mutableStateOf(false) }
     var msg by remember(selTable) { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
-    var dialog by remember { mutableStateOf<String?>(null) }   // "set" "mul" "step" "restore" "stop"
+    // 整個工作階段的確認框（還原備份、還原原廠、停止調校）跟著這份調校工作：切表不影響（還原原廠要先準備一陣子才跳確認框，這期間可以切表）
+    var dialog by remember(work) { mutableStateOf<String?>(null) }   // "restore" "stop"
+    // 數值對話框（×、＝）跟著這份調校工作與這張表：表換了（分頁給了另一張表、嵌的清單變了）就關掉，不把在上一張表輸入的值套到新的表上
+    var valueDialog by remember(work, def?.absId) { mutableStateOf<String?>(null) }   // "set" "mul"
+    // 數值對話框（×、＝）打開那一刻的表與選取：按確定時要還是同一張表、同一個選取才套用
+    var dialogFor by remember(work) { mutableStateOf<Pair<Int, Sel>?>(null) }
+    // 準備好、等使用者確認的原廠還原（背景準備完才有）。它的確認框排在使用者自己開的框後面（下面的 modalToShow），不寫進 dialog
+    var stock by remember(work) { mutableStateOf<Tuning.StockOffer?>(null) }
+    var stockLoading by remember(work) { mutableStateOf(false) }
+    // 第幾次要原廠還原。確認了還原備份／停止調校也加一：那之前開始準備、之後才準備好的結果不要了（使用者已經選了別的）
+    var stockRound by remember(work) { mutableStateOf(0) }
     if (def == null) { Text(stringResource(R.string.tune_no_tables), modifier = Modifier.padding(16.dp)); return }
     val title = work.opened.labels.shortName(def.absId, lang) ?: def.name
     val writable = work.live.writable(def.absId)
@@ -233,6 +352,14 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
             is EditResult.Done -> { if (r.changed > 0) tuning.edited(def.absId); msg = Strings.get(R.string.tune_edit_done, what, r.changed) }
             is EditResult.Refused -> msg = Strings.get(R.string.tune_edit_refused, what, r.reason)
         }
+    }
+    /**
+     * 改表：改 [tune] 之前用「現在」的狀態再確認一次可寫（畫面上的 [writable] 是上次重畫時的值；
+     * 原廠還原、清除命令可能剛在通道上鎖了這張表——鎖著時改了編輯器，修改送不出去，還原又會蓋掉它）。
+     */
+    fun edit(what: String, op: () -> EditResult) {
+        if (!work.live.writable(def.absId)) { msg = Strings.get(R.string.tune_locked); return }
+        done(op(), what)
     }
     val stepKey = CalStep.key(def)
     val step = repo.platform.kv.getString(stepKey, null)?.toDoubleOrNull()?.takeIf { it > 0 } ?: CalStep.default(def.absId)
@@ -262,14 +389,18 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
                         if (name.isBlank() || name == "_") return@forEachIndexed
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = (raw0 shr bit) and 1L == 1L, enabled = writable, onCheckedChange = { on ->
-                                done(tune.setRaw(def.absId, Cell(0, 0), if (on) raw0 or (1L shl bit) else raw0 and (1L shl bit).inv()), name)
+                                edit(name) {
+                                    // 其他位元取現在的值（不用重組時捕捉的 raw0：連點兩個位元不會互蓋）
+                                    val cur = tune.rows(def.absId)!![0][0]
+                                    tune.setRaw(def.absId, Cell(0, 0), if (on) cur or (1L shl bit) else cur and (1L shl bit).inv())
+                                }
                             })
                             Text(name, fontSize = 13.sp)
                         }
                     }
                 }
                 def.adjustDisabled && def.kind == TableKind.D1 -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = raw0 != 0L, enabled = writable, onCheckedChange = { on -> done(tune.setRaw(def.absId, Cell(0, 0), if (on) 1 else 0), title) })
+                    Switch(checked = raw0 != 0L, enabled = writable, onCheckedChange = { on -> edit(title) { tune.setRaw(def.absId, Cell(0, 0), if (on) 1 else 0) } })
                     Spacer(Modifier.width(10.dp))
                     Text(stringResource(if (raw0 != 0L) R.string.tune_on else R.string.tune_off), fontSize = 14.sp)
                 }
@@ -291,21 +422,34 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
         if (!(def.adjustDisabled && def.kind == TableKind.D1) && def.gain != 0f) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // 步進：直接打數字（每張表各自記住，同 XTune），－／＋ 加減這麼多
-                Tool("−", writable) { done(tune.adjust(def.absId, sel.cells(), AdjustOp.Add, -step), "−" + fmtNum(step)) }
+                Tool("−", writable) { edit("−" + fmtNum(step)) { tune.adjust(def.absId, sel.cells(), AdjustOp.Add, -step) } }
                 StepField(stepKey, fmtNum(step)) { v -> repo.platform.kv.putString(stepKey, v.toString()); tuning.revision.value++ }
-                Tool("＋", writable) { done(tune.adjust(def.absId, sel.cells(), AdjustOp.Add, step), "＋" + fmtNum(step)) }
-                Tool("×", writable) { dialog = "mul" }
-                Tool("＝", writable) { dialog = "set" }
+                Tool("＋", writable) { edit("＋" + fmtNum(step)) { tune.adjust(def.absId, sel.cells(), AdjustOp.Add, step) } }
+                Tool("×", writable) { dialogFor = def.absId to sel; valueDialog = "mul" }
+                Tool("＝", writable) { dialogFor = def.absId to sel; valueDialog = "set" }
                 if (def.kind != TableKind.D1) {
-                    Tool("SMOOTH", writable) { done(tune.smooth(def.absId, sel.cells()), "SMOOTH") }
-                    Tool("LINEAR", writable) { done(tune.linear(def.absId, sel.cells()), "LINEAR") }
+                    Tool("SMOOTH", writable) { edit("SMOOTH") { tune.smooth(def.absId, sel.cells()) } }
+                    Tool("LINEAR", writable) { edit("LINEAR") { tune.linear(def.absId, sel.cells()) } }
                     Tool(stringResource(R.string.tune_range), true, on = range) { range = !range }
                 }
             }
         }
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Tool(stringResource(R.string.tune_undo), tune.canUndo && held.isEmpty()) { tune.undo()?.let { id -> tuning.edited(id); msg = Strings.get(R.string.tune_undone) } }
+            // 復原不知道會動到哪張：有任何一張鎖著（清除命令等重讀、全寫中）就不給按；按下那一刻再確認一次（改 Tune 之前）
+            // 只能用給的表時（功能專頁）：下一步復原要改的不是這幾張表，就不在這裡復原（到「全部表」去），不然功能專頁上會改到、送出頁外的表
+            // 鈕不因為「下一步是別的表」而停用：按了才看得到為什麼不能在這裡復原（下面的提示）
+            Tool(stringResource(R.string.tune_undo), tune.canUndo && held.isEmpty() && !work.live.editLocked(null)) {
+                // 改 Tune 之前確認：有表鎖著（不知道會動到哪張）、或這一步要改的表現在不能寫（被拒、鎖著、全寫中、讀不到）就不復原——
+                // 否則畫面換回去了卻不會送（例如把 ECU 拒絕的值帶回編輯器，之後存檔會存進去）
+                val target = tune.undoTarget
+                msg = when {
+                    !xb.calui.embeddedUndo(target, order, restricted) -> Strings.get(R.string.tune_undo_other)
+                    work.live.editLocked(null) -> Strings.get(R.string.tune_locked)
+                    target != null && !work.live.writable(target) -> Strings.get(R.string.tune_undo_blocked)
+                    else -> tune.undo()?.let { id -> tuning.edited(id); Strings.get(R.string.tune_undone) } ?: msg
+                }
+            }
             Tool(stringResource(R.string.tune_read_all), writable || def.absId in held) {
                 scope.launch {
                     msg = runCatching { tuning.readTable(def.absId) }.fold(
@@ -313,37 +457,106 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
                         { Strings.get(R.string.tune_read_failed, it.message ?: "") })
                 }
             }
-            Tool(stringResource(R.string.tune_write_all), writable) { scope.launch { tuning.writeTable(def.absId); msg = Strings.get(R.string.tune_write_sent) } }
+            Tool(stringResource(R.string.tune_write_all), writable) {
+                scope.launch {
+                    // 照這次全寫的結果說（不是事後的畫面狀態）
+                    msg = when (val st = tuning.writeTable(def.absId)) {
+                        LiveTuning.TableState.Synced -> Strings.get(R.string.tune_write_sent)
+                        is LiveTuning.TableState.Mismatch -> Strings.get(if (st.editorUpdated) R.string.tune_write_differs else R.string.tune_write_differs_kept, st.cells)
+                        null, LiveTuning.TableState.Pending -> Strings.get(R.string.tune_write_not_sent)
+                        else -> Strings.get(R.string.tune_write_failed, st.toString())
+                    }
+                }
+            }
             if (item == null && ids == null) Tool(stringResource(if (showAll) R.string.tune_hide_advanced else R.string.tune_show_advanced), true) {
                 showAll = !showAll; repo.platform.kv.putBoolean("tuneShowAll", showAll)
             }
             // 嵌在功能專頁裡的表格只管這幾張表；還原整份、結束調校留在「全部表」
             if (ids == null) {
+                Tool(stringResource(R.string.tune_save), true) {
+                    scope.launch {
+                        msg = try {
+                            val out = tuning.saveTuneFile()
+                            repo.platform.share(out, "application/octet-stream", out.name)
+                            Strings.get(R.string.tune_saved, out.name)
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            Strings.get(R.string.tune_save_err, e.message ?: e::class.simpleName ?: "")
+                        }
+                    }
+                }
                 Tool(stringResource(R.string.tune_restore), true) { dialog = "restore" }
+                Tool(stringResource(R.string.tune_stock), !stockLoading) {
+                    stockLoading = true
+                    val round = ++stockRound
+                    scope.launch {
+                        try {
+                            val o = tuning.prepareStock()
+                            if (round != stockRound) return@launch
+                            // 學習開著時油表隨時在變：不只看這一刻就說「跟原廠一樣」，照樣給確認、交給還原（關學習後再比）
+                            if (o.differing == 0 && !o.learningActive) msg = Strings.get(R.string.tune_stock_same, o.file)
+                            else stock = o
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            if (round == stockRound) msg = Strings.get(R.string.tune_stock_err, e.message ?: e::class.simpleName ?: "")
+                        } finally { stockLoading = false }
+                    }
+                }
                 Tool(stringResource(R.string.tune_stop), true) { dialog = "stop" }
             }
         }
     }
 
-    if (picking) TunePicker(groups, { selTable = it; picking = false }) { picking = false }
-    when (dialog) {
-        "mul" -> NumberDialog(stringResource(R.string.tune_mul_title), repo.platform.kv.getString("tuneMul", "1.05") ?: "1.05", { v ->
-            repo.platform.kv.putString("tuneMul", fmtNum(v)); done(tune.adjust(def.absId, sel.cells(), AdjustOp.Multiply, v), "×" + fmtNum(v)); dialog = null
-        }) { dialog = null }
-        "set" -> NumberDialog(stringResource(R.string.tune_set_title), if (sel.bottom < rows.size && sel.right < rows[0].size) cellText(def, rows[sel.r1][sel.c1]) else "", { v ->
-            done(tune.adjust(def.absId, sel.cells(), AdjustOp.Set, v), "＝" + fmtNum(v)); dialog = null
-        }) { dialog = null }
-        "restore" -> Confirm(stringResource(R.string.tune_restore), stringResource(R.string.tune_restore_confirm, work.backup?.name ?: "—"), {
-            dialog = null; scope.launch {
-                val r = tuning.restore()
-                msg = when {
-                    r == null -> ""
-                    r.ok -> Strings.get(R.string.tune_restored, r.restored.size)
-                    else -> Strings.get(R.string.tune_restore_failed, r.restored.size, r.failed.size, r.failed.entries.take(3).joinToString { "#${it.key} ${it.value}" })
+    // 一次只顯示一個模態框（[xb.calui.modalToShow]，兩邊宿主共用、有測試）：使用者自己開的（選表、數值、還原備份／停止調校的確認）先顯示；
+    // 還原原廠是背景準備好才跳出來的——那時已經有別的框開著，就等那個框關掉才顯示（準備好的結果留在 stock），不疊在上面、也不取代它
+    when (xb.calui.modalToShow(picking, valueDialog != null, dialog != null, stock != null)) {
+        xb.calui.Modal.None -> {}
+        xb.calui.Modal.Picker -> TunePicker(groups, { selTable = it; picking = false }) { picking = false }
+        xb.calui.Modal.Value -> when (valueDialog) {
+            // 對話框開著的期間表可能鎖起來（全寫、清除命令）：按下確定、改 Tune 之前再確認一次
+            "mul" -> NumberDialog(stringResource(R.string.tune_mul_title), repo.platform.kv.getString("tuneMul", "1.05") ?: "1.05", { v ->
+                valueDialog = null
+                if (!xb.calui.sameTarget(dialogFor, def.absId, sel)) msg = Strings.get(R.string.tune_target_changed)
+                else if (!work.live.writable(def.absId)) msg = Strings.get(R.string.tune_locked)
+                else { repo.platform.kv.putString("tuneMul", fmtNum(v)); done(tune.adjust(def.absId, sel.cells(), AdjustOp.Multiply, v), "×" + fmtNum(v)) }
+            }) { valueDialog = null }
+            "set" -> NumberDialog(stringResource(R.string.tune_set_title), if (sel.bottom < rows.size && sel.right < rows[0].size) cellText(def, rows[sel.r1][sel.c1]) else "", { v ->
+                valueDialog = null
+                if (!xb.calui.sameTarget(dialogFor, def.absId, sel)) msg = Strings.get(R.string.tune_target_changed)
+                else if (!work.live.writable(def.absId)) msg = Strings.get(R.string.tune_locked)
+                else done(tune.adjust(def.absId, sel.cells(), AdjustOp.Set, v), "＝" + fmtNum(v))
+            }) { valueDialog = null }
+        }
+        xb.calui.Modal.Session -> when (dialog) {
+            // 確認了還原備份或停止調校：等著顯示的原廠還原不再跳出來（使用者已經選了別的；要還原原廠再按一次、重新準備）
+            "restore" -> Confirm(stringResource(R.string.tune_restore), stringResource(R.string.tune_restore_confirm, work.backup?.name ?: "—"), {
+                dialog = null; stock = null; stockRound++; scope.launch {
+                    val r = tuning.restore()
+                    msg = when {
+                        r == null -> ""
+                        r.ok -> Strings.get(R.string.tune_restored, r.restored.size)
+                        else -> Strings.get(R.string.tune_restore_failed, r.restored.size, r.failed.size, r.failed.entries.take(3).joinToString { "#${it.key} ${it.value}" })
+                    }
                 }
-            }
-        }) { dialog = null }
-        "stop" -> Confirm(stringResource(R.string.tune_stop), stringResource(R.string.tune_stop_confirm), { dialog = null; tuning.stop() }) { dialog = null }
+            }) { dialog = null }
+            "stop" -> Confirm(stringResource(R.string.tune_stop), stringResource(R.string.tune_stop_confirm), { dialog = null; stock = null; stockRound++; tuning.stop() }) { dialog = null }
+        }
+        xb.calui.Modal.Stock -> stock?.let { o ->
+            Confirm(stringResource(R.string.tune_stock), stringResource(R.string.tune_stock_confirm, o.file, o.md5 ?: "—", o.differing, work.backup?.name ?: "—"), {
+                stock = null; scope.launch {
+                    // 確認之後 ECU 的值變了、沒確認、忙碌：什麼都沒寫，照例外的訊息說（變了的話請使用者重新按、重新確認）
+                    val r = try { tuning.applyStock(o) } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        msg = Strings.get(R.string.tune_stock_err, e.message ?: e::class.simpleName ?: ""); return@launch
+                    }
+                    msg = when {
+                        r == null -> Strings.get(R.string.tune_err_dropped)
+                        r.ok -> Strings.get(R.string.tune_stock_done, r.restored.size)
+                        else -> Strings.get(R.string.tune_restore_failed, r.restored.size, r.failed.size, r.failed.entries.take(3).joinToString { "#${it.key} ${it.value}" })
+                    }
+                }
+            }) { stock = null }
+        }
     }
 }
 

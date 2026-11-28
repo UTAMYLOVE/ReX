@@ -276,7 +276,7 @@ class Repo(val platform: Platform) {
 
     /** 控制結果。UI 依 [outcome] 挑在地化字串，[label] 是功能名（AT、MAP 2…）。 */
     data class ControlMsg(val label: String, val outcome: Outcome, val detail: String? = null, val serial: Long = 0) {
-        enum class Outcome { ON, OFF, MAP_OK, NEEDS_LOGIN, NOT_LICENSED, REFUSED, ERROR, NOT_CONNECTED, DEMO, UNVERIFIED }
+        enum class Outcome { ON, OFF, MAP_OK, NEEDS_LOGIN, NOT_LICENSED, REFUSED, ERROR, NOT_CONNECTED, DEMO, UNVERIFIED, CONFLICT_ON, CONFLICT_UNKNOWN }
     }
     private var controlSerial = 0L
     /** 最近一次控制寫入結果，給 UI 顯示 toast（null＝沒有）。 */
@@ -285,6 +285,12 @@ class Repo(val platform: Platform) {
     val controlBusy = MutableStateFlow(false)
     /** 這次連線有沒有登入成功（儀表鈕除 MAP 外都要）。 */
     val ecuLoggedIn = MutableStateFlow(false)
+
+    /** 這次連線登入用的調校密碼（存的或出廠預設）；改密碼時當舊密碼。 */
+    private var loginPassword = DEFAULT_ECU_PASSWORD
+
+    /** 這次連線用的是不是出廠預設密碼（設定頁提醒用）。 */
+    val ecuPasswordIsDefault = MutableStateFlow(true)
     private var loginJob: Job? = null
     /** 儀表鈕在 ECU 上的開關（[Session.dashSwitch]）；沒讀到的不在表裡，按鈕退回看即時通道。 */
     val dashSwitch = MutableStateFlow<Map<DashFn, Boolean>>(emptyMap())
@@ -299,6 +305,8 @@ class Repo(val platform: Platform) {
         val s = session ?: return emit(label, ControlMsg.Outcome.NOT_CONNECTED)
         if (target.value is Target.Demo) return emit(label, ControlMsg.Outcome.DEMO)
         if (needsLogin && !ecuLoggedIn.value) return emit(label, ControlMsg.Outcome.NEEDS_LOGIN)
+        // QB 燒錄中不送任何儀表控制：排在燒錄後面的話，燒完（或中斷、重連之後）才會寫進 ECU
+        if (qbBurning.value) return emit(label, ControlMsg.Outcome.ERROR, "QB in progress")
         if (controlBusy.value) return
         controlBusy.value = true
         scope.launch {
@@ -312,18 +320,54 @@ class Repo(val platform: Platform) {
                     }
                     is Session.WriteResult.Error -> emit(label, ControlMsg.Outcome.ERROR, r.reason)
                     is Session.WriteResult.Unverified -> emit(label, ControlMsg.Outcome.UNVERIFIED, r.platform)
+                    // 衝突的功能開著（或確認不了關著）：沒有寫。detail 是那個功能的名稱
+                    is Session.WriteResult.Conflict ->
+                        emit(label, if (r.on) ControlMsg.Outcome.CONFLICT_ON else ControlMsg.Outcome.CONFLICT_UNKNOWN, switchName(r.index))
                 }
             } finally { controlBusy.value = false }
         }
     }
 
+    /** 互斥開關（調校表物件 [index]）給使用者看的名稱；不認得的寫表號。 */
+    private fun switchName(index: Int): String = when (index - 0x3000) {
+        1059 -> Strings.get(R.string.fn_wbcl)
+        60 -> Strings.get(R.string.fn_nbcl)
+        42 -> Strings.get(R.string.fn_idle_lope)
+        else -> "#${index - 0x3000}"
+    }
+
     /** 切 MAP 檔位（1-3）。免登入。 */
-    fun setMap(mapNo: Int) = runControl("MAP $mapNo", needsLogin = false, onOk = { { ControlMsg.Outcome.MAP_OK } }) { it.setMap(mapNo) }
+    fun setMap(mapNo: Int) {
+        // 按下的那一刻記下連線代號：排隊期間斷線重連，舊的按鍵不寫到新連線
+        val pressed = session?.let { it to it.generation }
+        runControl("MAP $mapNo", needsLogin = false, onOk = { { ControlMsg.Outcome.MAP_OK } }) { s ->
+            val g = pressed?.takeIf { it.first === s }?.second ?: return@runControl Session.WriteResult.Error("the connection changed")
+            if (qbBurning.value) return@runControl Session.WriteResult.Error("QB in progress")
+            s.setMap(mapNo, g)
+        }
+    }
 
     /** 按儀表多功能鈕：[on]=null 依 ECU 現值反轉。結果讀回 ECU 再報「已開啟／已關閉」。 */
-    fun pressFun(fn: DashFn, label: String, on: Boolean? = null) = runControl(label, needsLogin = fn !in NO_LOGIN_FUNS,
-        onOk = { s -> { when (s.readDash(fn)) { true -> ControlMsg.Outcome.ON; false -> ControlMsg.Outcome.OFF; null -> ControlMsg.Outcome.ERROR } } },
-    ) { s -> if (fn in ECU_SWITCH_FUNS) xb.calui.Interlock.exclusive { s.setDash(fn, on) } else s.setDash(fn, on) }
+    /** 現在這條連線的按鍵綁定（[Tuning.pressed]）：要先確認才送的按鍵（AT）在打開確認框時取，按確定時交給 [pressFun]。 */
+    fun dashPress(): Tuning.DashPress? = session?.let { tuning.pressed(it) }
+
+    /** [pressed]：打開確認框時取的綁定（[dashPress]）；null＝現在取。綁定的連線換了就不寫。 */
+    fun pressFun(fn: DashFn, label: String, on: Boolean? = null, pressed: Tuning.DashPress? = null) {
+        // 按下的那一刻就記下連線代號與調校：排隊、等互斥鎖期間斷線重連，舊的按鍵不寫到新連線（[Tuning.dashWrite]）
+        val press = pressed ?: session?.let { tuning.pressed(it) }
+        // AT（會讓 ECU 自己改油表）不接受反轉：開啟要明確（確認框送 on = true），沒指定方向就只當成關
+        val on = if (fn == DashFn.AT && on == null) false else on
+        runControl(label, needsLogin = fn !in NO_LOGIN_FUNS,
+            onOk = { s -> { when (s.readDash(fn)) { true -> ControlMsg.Outcome.ON; false -> ControlMsg.Outcome.OFF; null -> ControlMsg.Outcome.ERROR } } },
+        ) { s ->
+            val p = press?.takeIf { it.session === s } ?: return@runControl Session.WriteResult.Error("the connection changed")
+            // 調校中：排進即時調校的通道（跟即時寫入、存檔依序做，做完重讀換進編輯器），見 [Tuning.dashWrite]。
+            // 功能互斥（開 AT 先關衝突的功能）也在那條通道上做，跟功能頁的開關是同一段，不需要另外一把鎖。
+            // 沒在調校時關不了衝突的功能：衝突的功能開著（或確認不了）就不開（mustBeOff）
+            if (qbBurning.value) return@runControl Session.WriteResult.Error("QB in progress")
+            tuning.dashWrite(p, fn, on) { g, sending, mustBeOff -> s.setDash(fn, on, g, sending, mustBeOff) }
+        }
+    }
 
     private fun intList(key: String, def: List<Int>): List<Int> =
         prefs.getString(key, null)?.split(',')?.mapNotNull { it.toIntOrNull() } ?: def
@@ -498,9 +542,32 @@ class Repo(val platform: Platform) {
         events.value = (events.value + "$ts  $text").takeLast(300)
     }
 
+    /**
+     * QB 正在燒錄（[quickBurn] 從開始到結束）：這段期間 App 自己不斷線、不換連線——中斷的話 ECU 可能停在 bootloader。
+     * 「斷線」鈕、通知列的「停止」、從最近使用清單滑掉、閒置自動斷線、連別的目標，都經過 [connect]／[disconnect]，在這裡擋下。
+     */
+    val qbBurning = MutableStateFlow(false)
+    /** 做過幾次 QB：排在 [lifecycle] 後面等的連線／斷線要求，等到的時候中間做過 QB 就作廢（那是 QB 之前的要求）。 */
+    @kotlin.concurrent.Volatile private var qbEpoch = 0
+
+    private fun refusedDuringQb(what: String): Boolean {
+        if (!qbBurning.value) return false
+        log("QB in progress: $what ignored until it ends")
+        return true
+    }
+
+    /**
+     * 燒錄中有人要求斷線（斷開鈕收起來了，剩通知列的「停止」、滑掉 App）：燒完、核對完之後補做，前景服務不會一直留著。
+     * 記的是要斷的那條連線：補做的時候已經換了連線就不做（不去斷後來連上的）。
+     */
+    @kotlin.concurrent.Volatile private var disconnectAfterQb: Session? = null
+
     fun connect(t: Target) {
         val reg = registry.value ?: return
+        if (refusedDuringQb("connect")) return
+        val epoch = qbEpoch
         scope.launch { lifecycle.withLock {
+            if (qbEpoch != epoch) return@withLock
             disconnectInternal()
             val preset = currentPreset()
             val table = tableFor(preset, reg)
@@ -518,7 +585,8 @@ class Repo(val platform: Platform) {
                 }
             }
             // 密碼留空＝用 aRacer 出廠預設 888888
-            val pw = if (t is Target.Demo) DEFAULT_ECU_PASSWORD else secrets.get()?.trim()?.toIntOrNull() ?: DEFAULT_ECU_PASSWORD
+            val pw = if (t is Target.Demo) DEFAULT_ECU_PASSWORD else storedEcuPassword()?.trim()?.toIntOrNull() ?: DEFAULT_ECU_PASSWORD
+            loginPassword = pw; ecuPasswordIsDefault.value = pw == DEFAULT_ECU_PASSWORD
             var created: Session? = null
             val s = Session(connector, table, pw, scope, nanoTime = platform::elapsedNanos,
                 tableFor = if (t is Target.Ecu) ({ p -> tableForPlatform({ created }, t, preset, p, created?.table ?: table) }) else null,
@@ -547,7 +615,36 @@ class Repo(val platform: Platform) {
         } }
     }
 
-    fun disconnect() = scope.launch { lifecycle.withLock { disconnectInternal(); platform.onSessionActive(false) } }
+    /** 存不進 [secrets] 的調校密碼（[rememberEcuPassword]）：這次執行期間照用它，不回頭讀存的舊值。 */
+    private class Typed(val value: String?)
+    @kotlin.concurrent.Volatile private var typedPassword: Typed? = null
+
+    /**
+     * 記下連線用的調校密碼（null＝出廠預設）。回傳有沒有存進手機；沒存成的話這次執行期間照樣用 [value]
+     * （不然使用者照畫面指示輸入了正確的新密碼，連線還是拿存著的舊值去登入），下次開 App 要再輸入一次。
+     */
+    fun rememberEcuPassword(value: String?): Boolean {
+        val ok = runCatching { secrets.put(value) }.getOrDefault(false)
+        typedPassword = if (ok) null else Typed(value)
+        if (!ok) log("The tuning password could not be stored on this phone; it is kept until the app is closed")
+        return ok
+    }
+
+    /** 連線視窗密碼欄的預填值：手機存的，或存不進去、只記在記憶體裡的那一個（[rememberEcuPassword]）。 */
+    fun ecuPasswordForDialog(): String = storedEcuPassword() ?: ""
+
+    private fun storedEcuPassword(): String? {
+        val typed = typedPassword
+        return if (typed != null) typed.value else secrets.get()
+    }
+
+    /** 中斷連線。QB 燒錄中不做（[qbBurning]），回 false。 */
+    fun disconnect(): Boolean {
+        if (refusedDuringQb("disconnect")) { disconnectAfterQb = session; return false }
+        val epoch = qbEpoch
+        scope.launch { lifecycle.withLock { if (qbEpoch != epoch) return@withLock; disconnectInternal(); platform.onSessionActive(false) } }
+        return true
+    }
 
     /** 連線與斷線整段一次一個：舊的拆完（含等同步關掉）才裝新的，拆到一半不會去清到新連線的狀態。 */
     private val lifecycle = kotlinx.coroutines.sync.Mutex()
@@ -559,12 +656,14 @@ class Repo(val platform: Platform) {
             kotlinx.coroutines.delay(5_000)
             if (session !== s) return
             val now = platform.elapsedNanos() / 1_000_000
-            if (state.value == SessionState.Streaming) lastData = now
+            // QB 燒錄中 ECU 不廣播：不算閒置
+            if (state.value == SessionState.Streaming || qbBurning.value) lastData = now
             val limit = idleStopMinutes
             if (limit > 0 && now - lastData > limit * 60_000L) {
                 log("No data for $limit min, disconnecting")
+                // 不直接結束：這次要求可能因為剛好開始 QB 而沒做成。斷成了下一圈會看到連線換了而結束；沒斷成就重新算閒置時間
                 disconnect()
-                return
+                lastData = now
             }
         }
     }
@@ -579,9 +678,12 @@ class Repo(val platform: Platform) {
             val pair = session to uplink.value
             pair.second?.let { pair.first?.removeListener(it) }
             uplink.value = null
-            session = null
+            // 跟掛錄製器同一把鎖（[startRecordingNow]）：清掉之後不會再有錄製器掛到這條連線上
+            synchronized(recLock) { session = null }
             pair
         }
+        // 上面第一次停錄之後、清掉連線之前才掛上的錄製器：這裡收掉（不然畫面一直顯示錄製中，也擋住下一條連線的自動錄製）
+        stopRecording(s)
         u?.close()
         s?.let { it.stop(); it.removeListener(listener) }
         gps.stop()
@@ -609,6 +711,8 @@ class Repo(val platform: Platform) {
     }
 
     private fun startUplink(s: Session, t: Target, table: rx.protocol.ChannelTable) {
+        // QB 燒錄中不把原始幀送到電腦（裡面有進 bootloader 的金鑰與韌體內容）；燒完由 [quickBurn] 重新開
+        if (qbBurning.value) return
         // 只走配對過的加密連線；沒配對（或讀不到配對資料）就不送，不退回舊的明文串流
         val pc = syncComputer.value ?: run { log("Live sync off: pair with XenoBrex first"); return }
         val host = uplinkAddr.substringBeforeLast(':')
@@ -636,6 +740,138 @@ class Repo(val platform: Platform) {
             return SyncMe(id, platform.deviceName)
         }
 
+    /** 開改密碼確認框那一刻的連線（[passwordTicket]）：按下確認時還要是這一條，中間斷過線、換了 ECU 就不送。 */
+    class PasswordTicket internal constructor(internal val session: Session, internal val generation: Long)
+
+    /** 目前這條連線的改密碼憑證；沒連線、體驗模式回 null。開確認框時拿。 */
+    fun passwordTicket(): PasswordTicket? {
+        val s = session ?: return null
+        if (target.value !is Target.Ecu) return null
+        return PasswordTicket(s, s.generation)
+    }
+
+    /** [changeEcuPassword] 的結果。 */
+    sealed interface PasswordOutcome {
+        /** ECU 改了；[saved]＝手機也存好了新密碼（false＝這次連線照用新密碼，但沒存成，下次連線前要使用者自己在連線視窗輸入）。 */
+        class Changed(val saved: Boolean) : PasswordOutcome
+        /** 確定沒改。 */
+        class NotChanged(val reason: String) : PasswordOutcome
+        /** 送出去了但沒收到回覆：ECU 可能已經改了。手機仍存著舊密碼、這次連線也仍用舊密碼。 */
+        class Unknown(val reason: String) : PasswordOutcome
+    }
+
+    /**
+     * 改 ECU 的調校密碼：用這次登入的密碼當舊密碼。ECU 回成功才把新密碼存起來，之後連線用新的。
+     * [ticket]＝開確認框時的連線（[passwordTicket]）：連線換過就不送。體驗模式不改。不會丟例外。
+     */
+    /** 最近一次改密碼的結果（設定頁顯示；開新的確認框時清掉）。留在這裡：送出後離開設定頁，回來還看得到。不含密碼本身。 */
+    val passwordOutcome = MutableStateFlow<PasswordOutcome?>(null)
+
+    suspend fun changeEcuPassword(new: Int, ticket: PasswordTicket?): PasswordOutcome = changeEcuPasswordNow(new, ticket).also { passwordOutcome.value = it }
+
+    private suspend fun changeEcuPasswordNow(new: Int, ticket: PasswordTicket?): PasswordOutcome {
+        ticket ?: return PasswordOutcome.NotChanged("not connected")
+        if (target.value !is Target.Ecu || session !== ticket.session) return PasswordOutcome.NotChanged("the ECU connection changed")
+        if (qbBurning.value) return PasswordOutcome.NotChanged("QB in progress")
+        // 送出之後到存好新密碼不能被中斷（例如離開設定頁）：ECU 已經改了而手機沒存，下次就登不進去
+        return withContext(kotlinx.coroutines.NonCancellable) {
+            val result = try { ticket.session.changePassword(loginPassword, new, ticket.generation) }
+                catch (e: Exception) { Session.PasswordChange.Unknown(e.message ?: e::class.simpleName ?: "error") }
+            when (result) {
+                Session.PasswordChange.Changed -> {
+                    loginPassword = new
+                    ecuPasswordIsDefault.value = new == DEFAULT_ECU_PASSWORD
+                    val saved = rememberEcuPassword(new.toString().padStart(6, '0'))
+                    log("Tuning password change: ok" + if (saved) "" else " (but the new password could not be stored on this phone)")
+                    PasswordOutcome.Changed(saved)
+                }
+                is Session.PasswordChange.NotChanged -> PasswordOutcome.NotChanged(result.reason).also { log("Tuning password change: not changed (${result.reason})") }
+                is Session.PasswordChange.Unknown -> PasswordOutcome.Unknown(result.reason).also { log("Tuning password change: sent, result unknown (${result.reason})") }
+            }
+        }
+    }
+
+    /** 掛錄製器（[startRecordingNow]）與宣告 QB 開始（[quickBurn]）互斥。 */
+    private val recLock = SynchronizedObject()
+    /** 目前的錄製器掛在哪一條連線上（拿著 [recLock] 讀寫）。 */
+    private var recordingOn: Session? = null
+
+    /**
+     * QB 的結果：[error]＝null 是完成；[differs]＝燒完讀回跟原廠檔不同的表（名稱）。
+     * [started]＝有送出東西（false＝開始前就停了，ECU 沒動）。
+     */
+    class QbResult(val error: String?, val differs: List<String> = emptyList(), val started: Boolean = true)
+
+    /**
+     * QB 整顆燒錄（[QuickBurnFlow]）：[s] 要還是目前這條、連到 ECU 的線。照 [plan] 燒（[Session.quickBurn]：寫入閘門只放這份計畫的幀、
+     * 照順序、各一次），燒完比 ECU 回報的 IO 與校正（[QuickBurn.verdict]）。整段不能中斷。之後調校密碼是出廠 888888，手機存的密碼也清掉。
+     * 校正總和不同時，等連線用 888888 重新登入，整份讀回跟 [stock] 比，把不同的表告訴使用者（ECU 會照 MAP 套用騎乘按鈕的值）。
+     */
+    suspend fun quickBurn(s: Session, generation: Long, plan: List<xb.link.QuickBurn.Group>, cCode: Int, io: ByteArray, cal: ByteArray, stock: xb.tune.Tune,
+                          progress: (Int, Int) -> Unit): QbResult = withContext(kotlinx.coroutines.NonCancellable) {
+        // 整段拿著連線／斷線的鎖：排在前面的連線、斷線先做完（之後下面的檢查會發現連線換了），燒錄中的要求在 [connect]／[disconnect] 擋下
+        lifecycle.withLock {
+            qbEpoch++
+            disconnectAfterQb = null
+            // 跟掛錄製器同一把鎖（[startRecordingNow]）：這之後不會再有錄製器掛上，已經掛上的由下面的 stopRecording 收掉
+            synchronized(recLock) { qbBurning.value = true }
+            val result = try { quickBurnLocked(s, generation, plan, cCode, io, cal, stock, progress) }
+            finally {
+                qbBurning.value = false
+                // 燒錄中停掉的同步：連線還在就重新開
+                synchronized(uplinkLock) { replaceUplinkLocked(session) }
+            }
+            // 燒錄中被擋下的斷線要求：還拿著 lifecycle 鎖時補做（不會跟後面排隊的連線、斷線交錯），而且只斷當時那條連線
+            val wanted = disconnectAfterQb
+            disconnectAfterQb = null
+            if (wanted != null && wanted === session) {
+                log("QB ended: disconnecting as requested during the flash")
+                disconnectInternal(); platform.onSessionActive(false)
+            }
+            result
+        }
+    }
+
+    private suspend fun quickBurnLocked(s: Session, generation: Long, plan: List<xb.link.QuickBurn.Group>, cCode: Int, io: ByteArray, cal: ByteArray,
+                                        stock: xb.tune.Tune, progress: (Int, Int) -> Unit): QbResult {
+        if (target.value !is Target.Ecu || session !== s || s.generation != generation) return QbResult(Strings.get(R.string.qb_err_changed), started = false)
+        // 手機保活沒生效（iOS 沒給定位權限、Android 前景服務沒在跑）：鎖屏或切到別的 App 可能讓燒錄停在一半，不開始
+        if (!platform.backgroundKeepAliveActive()) return QbResult(Strings.get(R.string.qb_err_background), started = false)
+        stopRecording()
+        // 同步到電腦的原始幀轉送先停（裡面會有進 bootloader 的金鑰與韌體內容）；[startUplink] 在燒錄中也不會再開
+        synchronized(uplinkLock) { uplink.value?.let { u -> s.removeListener(u); uplink.value = null; scope.launch { u.close() } } }
+        val groups = plan.mapIndexed { i, g ->
+            Session.SysGroup("${g.stage}/${g.kind} ${i + 1}", g.frames, g.timeoutMs, { f -> xb.link.QuickBurn.isReplyFor(g, f) }, { f -> xb.link.QuickBurn.accepted(g, f) },
+                settleMs = if (g.kind == xb.link.QuickBurn.Kind.RESET) 200 else 0)
+        }
+        var acked = 0
+        // ECU 確認了最後一組（重開）之後密碼就是出廠的了（Session 也改用它重新登入）：手機上的也清掉，後面核對失敗也一樣
+        fun passwordReset() { rememberEcuPassword(null); loginPassword = DEFAULT_ECU_PASSWORD; ecuPasswordIsDefault.value = true }
+        try {
+            log("QB start: ${plan.size} groups")
+            val (ioH, calH) = s.quickBurn(groups, cCode, cal.size, expectGeneration = generation,
+                beforeFirstFrame = { check(platform.backgroundKeepAliveActive()) { Strings.get(R.string.qb_err_background) } }) { d, t -> acked = d; progress(d, t) }
+            passwordReset()
+            fun hex(v: Int) = v.toString(16)
+            val v = xb.link.QuickBurn.verdict(ioH.size, ioH.checksum, calH.size, calH.checksum, io, cal)
+            log("QB: ECU reports IO ${ioH.size} B sum ${hex(ioH.checksum)}, calibration ${calH.size} B sum ${hex(calH.checksum)}: $v")
+            check(v != xb.link.QuickBurn.Verdict.FAILED) {
+                "after QB the ECU reports IO ${ioH.size} B / ${hex(ioH.checksum)} and calibration ${calH.size} B (sent ${io.size} B and ${cal.size} B)"
+            }
+            val differs = if (v == xb.link.QuickBurn.Verdict.OK) emptyList() else runCatching {
+                kotlinx.coroutines.withTimeout(60_000) { s.loggedIn.first { it } }
+                val after = xb.link.EcuSync.readAll(s, stock)
+                xb.link.EcuSync.differences(after, stock).map { "${it.def.absId} ${it.def.name}" } + after.failed.map { "${it.def.absId} ${it.def.name} (unreadable)" }
+            }.getOrElse { listOf("read-back failed: ${it.message}") }
+            log("QB done; tuning password back to the default" + if (differs.isEmpty()) "" else "; differs from stock: ${differs.joinToString()}")
+            return QbResult(null, differs)
+        } catch (e: Exception) {
+            if (acked == plan.size) passwordReset()
+            val started = e !is Session.QbNotStarted
+            return QbResult((e.message ?: e::class.simpleName ?: "error").also { log(if (started) "QB failed: $it" else "QB not started: $it") }, started = started)
+        }
+    }
+
     /** 配對過的 XB；token 存在 [secrets] 的 syncToken。 */
     val syncComputer = MutableStateFlow(loadComputer())
 
@@ -655,8 +891,12 @@ class Repo(val platform: Platform) {
         val (host, port) = syncHostPort()
         return try {
             val pc = platform.syncPair(host, port, syncMe, code)
+            // 配對資料存不進手機就不算配對成功（不然這次看起來好了，重開 App 之後配對就不見）
+            if (!runCatching { secrets.put(pc.token.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }, SYNC_TOKEN_SLOT) }.getOrDefault(false)) {
+                log("Pairing with ${pc.name} could not be stored on this phone")
+                return "could not store the pairing on this phone"
+            }
             prefs.putString("syncComputer", "${pc.id}|${pc.name}")
-            secrets.put(pc.token.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }, SYNC_TOKEN_SLOT)
             syncComputer.value = pc
             log("Paired with ${pc.name} ($host:$port)")
             restartUplink()
@@ -734,6 +974,12 @@ class Repo(val platform: Platform) {
         val v = prefs.getString("lastVehicle", null)?.split('|') ?: return null
         return if (v.size >= 3 && v[0].isNotEmpty() && v[2].isNotEmpty()) mapOf("map_type" to v[0], "c" to v[1], "table_id" to v[2]) else null
     }
+
+    /** 使用者匯入的 XTune 金鑰與定義檔（手機自己做調校包、存加密調校檔、QB 解韌體用）。 */
+    val xtune = XTuneDefs(platform, ::log)
+
+    /** QB 整顆燒錄（實驗功能）。 */
+    val qb = QuickBurnFlow(this)
 
     /** 即時調校（1.0）。 */
     val tuning = Tuning(this, scope)
@@ -819,8 +1065,12 @@ class Repo(val platform: Platform) {
     /** 開始錄製。實車先讀型號（約一秒內）再開檔；體驗模式不讀。 */
     fun startRecording() {
         val s = session ?: return
-        if (recording.value != null || startingRecording) return
-        startingRecording = true
+        // 一次只有一個「開始錄製」在進行（自動錄製與手動按鈕可能同時來）：資格檢查與占位在同一把鎖下，
+        // 不會兩個都過了檢查、各建一個（或同名的）資料夾。QB 燒錄中不錄（原始幀裡有進 bootloader 的金鑰與韌體內容）
+        val mine = synchronized(recLock) {
+            if (qbBurning.value || recording.value != null || startingRecording) false else { startingRecording = true; true }
+        }
+        if (!mine) return
         scope.launch {
             try {
                 val vehicle = if (target.value is Target.Demo) emptyMap() else readVehicle(s)
@@ -831,7 +1081,7 @@ class Repo(val platform: Platform) {
 
     private fun startRecordingNow(s: Session, vehicle: Map<String, String>) {
         val layout = currentLayout ?: return
-        if (recording.value != null) return
+        if (recording.value != null || qbBurning.value || session !== s) return
         val label = if (target.value is Target.Demo) "DEMO" else "ECU"
         val dir = Recorder.newSessionDir(sessionsRoot, label)
         val info = mapOf(
@@ -848,9 +1098,18 @@ class Repo(val platform: Platform) {
             extras = (if (gpsEnabled.value) gps.logColumns() else emptyList()) + powerColumns(layout),
             nanoTime = platform::elapsedNanos, clockDomain = "platform.elapsedNanos")
         rec.onEvent(platform.elapsedNanos(), "Recording started: ${layout.table.entries.size} ch, ${layout.columns.size} columns")
-        s.addListener(rec)
-        liveMarks.value = emptyList()
-        recording.value = rec
+        // 掛上錄製器跟「QB 開始」在同一把鎖下：上面建檔的期間 QB 開始了（它的停錄那時看不到這個還沒掛上的錄製器），就不掛、把剛建的丟掉——
+        // 不然燒錄的原始幀（進 bootloader 的金鑰、韌體內容）會被錄進可以分享、同步的檔案
+        // 也要還是同一條連線：建檔的期間斷線了（[disconnectInternal] 在同一把鎖下把 session 清掉），就不掛到已經拆掉的連線上
+        val attached = synchronized(recLock) {
+            if (qbBurning.value || recording.value != null || session !== s) false
+            else { s.addListener(rec); recordingOn = s; recording.value = rec; liveMarks.value = emptyList(); true }
+        }
+        if (!attached) {
+            runCatching { rec.abandon() }
+            runCatching { Fs.delete(dir) }
+            return
+        }
         log("Recording -> ${dir.name}")
     }
 
@@ -865,9 +1124,19 @@ class Repo(val platform: Platform) {
         if (pair(1432, 1433)) add(Recorder.ExtraColumn(DerivedChannels.BMS_POWER, "ReX", "BMS_Power", 0) { w(it, 1432, 1433) })
     }
 
-    fun stopRecording() {
-        val rec = recording.value ?: return
-        session?.removeListener(rec)
+    fun stopRecording() = stopRecording(session)
+
+    private fun stopRecording(from: Session?) {
+        // 從連線上拿掉錄製器、清掉參照、清掉即時標記在同一個鎖區段：出了這一段，這個錄製器就不會再收到任何幀——
+        // QB 宣告開始（同一把鎖）之後看到 recording 是空的，就真的沒有錄製器掛在連線上。收檔留在鎖外做
+        val rec = synchronized(recLock) {
+            recording.value?.also { r ->
+                (recordingOn ?: from)?.removeListener(r)
+                recordingOn = null
+                recording.value = null
+                liveMarks.value = emptyList()
+            }
+        } ?: return
         runCatching { rec.onEvent(platform.elapsedNanos(), "Recording stopped: ${rec.rounds} rounds") }
         try {
             rec.close()
@@ -876,8 +1145,7 @@ class Repo(val platform: Platform) {
             rec.abandon()
             log("Recording did not finalize: ${e.message ?: e::class.simpleName}")
         }
-        recording.value = null
-        liveMarks.value = emptyList()
+        // recording 與即時標記已經在上面鎖裡清掉了：這裡不再清一次——收檔的期間可能已經掛上新的錄製器
         log("Recording stopped: ${rec.rounds} rounds, ${rec.frames} frames")
     }
 

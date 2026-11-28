@@ -47,6 +47,25 @@ actual fun rememberFilePicker(onPicked: (name: String?, bytes: ByteArray) -> Uni
 }
 
 @Composable
+actual fun rememberFileCopyPicker(dest: kotlinx.io.files.Path, onPicked: (name: String?) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val l = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                val target = java.io.File(dest.toString())
+                target.parentFile?.mkdirs()
+                ctx.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } } ?: error("Cannot read file")
+                ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            } }.onSuccess { onPicked(it) }
+               .onFailure { java.io.File(dest.toString()).delete(); android.widget.Toast.makeText(ctx, it.message ?: "Import failed", android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
+    return { l.launch(arrayOf("*/*")) }
+}
+
+@Composable
 actual fun rememberLocalNetworkAccess(): LocalNetworkAccess {
     val platform = LocalRepo.current.platform
     // 對話框裡的 LocalContext 是包過主題的 Context，轉不回 Activity；要用 LocalActivity

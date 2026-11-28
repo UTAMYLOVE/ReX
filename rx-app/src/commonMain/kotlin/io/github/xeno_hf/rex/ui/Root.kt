@@ -133,6 +133,8 @@ private fun controlText(m: Repo.ControlMsg): String = when (m.outcome) {
     Repo.ControlMsg.Outcome.NOT_CONNECTED -> Strings.get(R.string.ctl_not_connected, m.label)
     Repo.ControlMsg.Outcome.DEMO -> Strings.get(R.string.ctl_demo, m.label)
     Repo.ControlMsg.Outcome.UNVERIFIED -> Strings.get(R.string.ctl_unverified, m.label, m.detail ?: "")
+    Repo.ControlMsg.Outcome.CONFLICT_ON -> Strings.get(R.string.ctl_conflict_on, m.label, m.detail ?: "")
+    Repo.ControlMsg.Outcome.CONFLICT_UNKNOWN -> Strings.get(R.string.ctl_conflict_unknown, m.label, m.detail ?: "")
 }
 
 @Composable
@@ -186,15 +188,17 @@ fun RxRoot(startTab: String? = null) {
         }
     }
     val onRec = { if (rec == null) repo.startRecording() else repo.stopRecording() }
+    // QB 燒錄中不能中斷連線、不能錄（[io.github.xeno_hf.rex.Repo.qbBurning]）：鈕先收起來
+    val qbBurning by repo.qbBurning.collectAsState()
 
     if (isLandscape()) {
         // 橫向：左側窄導覽欄（狀態燈＋頁籤），錄製／連線放在內容頂列右側，儀表吃滿其餘空間
         val actions: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state == SessionState.Streaming && rec != null) { MarkButton { addMark(repo) }; Spacer(Modifier.width(8.dp)) }
-                if (state == SessionState.Streaming) RecButton(recording = rec != null, compact = true, onClick = onRec)
+                if (state == SessionState.Streaming && !qbBurning) RecButton(recording = rec != null, compact = true, onClick = onRec)
                 Spacer(Modifier.width(8.dp))
-                SmallPill(stringResource(if (target == null) R.string.connect else R.string.disconnect), if (target == null) RxColors.brandInk else RxColors.muted) {
+                if (!qbBurning) SmallPill(stringResource(if (target == null) R.string.connect else R.string.disconnect), if (target == null) RxColors.brandInk else RxColors.muted) {
                     if (target == null) showConnect = true else repo.disconnect()
                 }
             }
@@ -235,10 +239,10 @@ fun RxRoot(startTab: String? = null) {
                         },
                         actions = {
                             if (state == SessionState.Streaming && rec != null) { MarkButton { addMark(repo) }; Spacer(Modifier.width(8.dp)) }
-                            if (state == SessionState.Streaming) RecButton(recording = rec != null, onClick = onRec)
+                            if (state == SessionState.Streaming && !qbBurning) RecButton(recording = rec != null, onClick = onRec)
                             if (target == null) {
                                 Button(onClick = { showConnect = true }) { Text(stringResource(R.string.connect)) }
-                            } else {
+                            } else if (!qbBurning) {
                                 OutlinedButton(onClick = { repo.disconnect() }) { Text(stringResource(R.string.disconnect), color = RxColors.text) }
                             }
                             Spacer(Modifier.width(8.dp))
@@ -468,7 +472,7 @@ private fun ConnectDialog(onDismiss: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(repo.host) }
-    var pw by remember { mutableStateOf(repo.secrets.get() ?: "") }
+    var pw by remember { mutableStateOf(repo.ecuPasswordForDialog()) }
     var preset by remember { mutableStateOf(repo.currentPreset().id) }
     var bind by remember { mutableStateOf(repo.bind) }
     var ssid by remember { mutableStateOf(repo.ecuSsid) }
@@ -481,7 +485,7 @@ private fun ConnectDialog(onDismiss: () -> Unit) {
     val custom by repo.customPresets.collectAsState()
     val reg = repo.registry.collectAsState().value
 
-    fun save() { repo.host = host.trim(); repo.secrets.put(pw.trim().ifEmpty { null }); repo.presetId = preset; repo.bind = bind; repo.ecuSsid = ssid; repo.ecuWifiPw = wpw }
+    fun save() { repo.host = host.trim(); repo.rememberEcuPassword(pw.trim().ifEmpty { null }); repo.presetId = preset; repo.bind = bind; repo.ecuSsid = ssid; repo.ecuWifiPw = wpw }
     val askGps = rememberLocationPermission {
         repo.connect(Target.Ecu(host.trim()))
         onDismiss()

@@ -237,6 +237,7 @@ private fun SettingsPane() {
             }
         }
         if (repo.platform.supportsUplink) SyncSettings()
+        PasswordSettings()
         SectionTitle(stringResource(R.string.set_vehicle))
         val builtin by repo.builtinKey.collectAsState()
         val importErr by repo.registryError.collectAsState()
@@ -261,6 +262,79 @@ private fun SettingsPane() {
         Text("ReX ${repo.platform.appVersion}", color = RxColors.muted)
         Text(stringResource(R.string.set_about_readonly), color = RxColors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/**
+ * ECU 調校密碼：連上並登入後才能改。仍是出廠預設時提醒；改之前在對話框講清楚保存時機、忘記的後果與風險。
+ */
+@Composable
+private fun PasswordSettings() {
+    val repo = LocalRepo.current
+    val loggedIn by repo.ecuLoggedIn.collectAsState()
+    val isDefault by repo.ecuPasswordIsDefault.collectAsState()
+    val target by repo.target.collectAsState()
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    // 開確認框那一刻的連線：按確認時還要是這一條（中間斷過線、換了 ECU 就不送）
+    var ticket by remember { mutableStateOf<io.github.xeno_hf.rex.Repo.PasswordTicket?>(null) }
+    val outcome by repo.passwordOutcome.collectAsState()
+    SectionTitle(stringResource(R.string.set_password))
+    val usable = loggedIn && target is io.github.xeno_hf.rex.Target.Ecu
+    if (!usable) Text(stringResource(R.string.set_password_offline), color = RxColors.muted, fontSize = 13.sp)
+    else {
+        Text(stringResource(if (isDefault) R.string.set_password_default else R.string.set_password_custom),
+            color = if (isDefault) RxColors.warn else RxColors.muted, fontSize = 13.sp)
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(onClick = { repo.passwordOutcome.value = null; ticket = repo.passwordTicket(); open = true }) { Text(stringResource(R.string.set_password_change)) }
+    }
+    when (val o = outcome) {
+        null -> Unit
+        is io.github.xeno_hf.rex.Repo.PasswordOutcome.Changed ->
+            if (o.saved) Text(stringResource(R.string.pw_done), color = RxColors.accent, fontSize = 12.sp)
+            else Text(stringResource(R.string.pw_done_unsaved), color = RxColors.danger, fontSize = 12.sp)
+        is io.github.xeno_hf.rex.Repo.PasswordOutcome.NotChanged -> Text(stringResource(R.string.pw_failed).replace("%s", o.reason), color = RxColors.danger, fontSize = 12.sp)
+        is io.github.xeno_hf.rex.Repo.PasswordOutcome.Unknown -> Text(stringResource(R.string.pw_unknown), color = RxColors.danger, fontSize = 12.sp)
+    }
+    if (open) {
+        var a by remember { mutableStateOf("") }
+        var b by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        val digits = Regex("[0-9]{6}")
+        val problem = when {
+            !digits.matches(a) || !digits.matches(b) -> null
+            a != b -> stringResource(R.string.pw_mismatch)
+            else -> null
+        }
+        val ready = digits.matches(a) && a == b && !busy
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!busy) open = false },
+            title = { Text(stringResource(R.string.set_password_change)) },
+            text = {
+                Column {
+                    val kb = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
+                    val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                    OutlinedTextField(a, { a = it.filter(Char::isDigit).take(6) }, label = { Text(stringResource(R.string.pw_new)) },
+                        singleLine = true, keyboardOptions = kb, visualTransformation = hide, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(b, { b = it.filter(Char::isDigit).take(6) }, label = { Text(stringResource(R.string.pw_repeat)) },
+                        singleLine = true, keyboardOptions = kb, visualTransformation = hide, modifier = Modifier.fillMaxWidth())
+                    problem?.let { Text(it, color = RxColors.danger, fontSize = 12.sp) }
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.pw_notes), color = RxColors.muted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = ready, onClick = {
+                    busy = true
+                    val new = a.toInt()
+                    // 結果由 Repo 記著、上面顯示（[io.github.xeno_hf.rex.Repo.passwordOutcome]）；送出後離開這一頁也照樣做完
+                    scope.launch {
+                        try { repo.changeEcuPassword(new, ticket) } finally { busy = false; open = false }
+                    }
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(enabled = !busy, onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 

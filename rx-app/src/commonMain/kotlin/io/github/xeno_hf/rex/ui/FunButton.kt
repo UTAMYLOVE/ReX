@@ -95,17 +95,20 @@ fun FunButton(slot: Int, d: DashData, modifier: Modifier = Modifier, labelSize: 
     val loggedIn by repo.ecuLoggedIn.collectAsState()
     val kind = FunKind.of(ids[slot])
     val switches by repo.dashSwitch.collectAsState()
-    val st = funState(kind, d, switches[kind.fn])
+    // 上一次按鍵還在做（例如開始調校正在整份讀回，按鍵排在後面等）：顯示等待中，不讓人以為沒按到
+    val busy by repo.controlBusy.collectAsState()
+    val st = funState(kind, d, switches[kind.fn]).let { if (busy) it.copy(note = "…") else it }
     var pick by remember { mutableStateOf(false) }
-    var confirmAt by remember { mutableStateOf(false) }
-    if (confirmAt) AlertDialog(
-        onDismissRequest = { confirmAt = false },
+    // AT 確認框：打開時就綁定那時的連線（[Repo.dashPress]）；確認框開著的期間重連了，按確定也不會寫到新連線
+    var confirmAt by remember { mutableStateOf<io.github.xeno_hf.rex.Tuning.DashPress?>(null) }
+    confirmAt?.let { press -> AlertDialog(
+        onDismissRequest = { confirmAt = null },
         containerColor = RxColors.card,
         title = { Text(stringResource(R.string.at_confirm_title)) },
         text = { Text(stringResource(R.string.at_confirm_body)) },
-        confirmButton = { TextButton(onClick = { confirmAt = false; repo.pressFun(DashFn.AT, kind.title, on = true) }) { Text(stringResource(R.string.at_confirm_ok)) } },
-        dismissButton = { TextButton(onClick = { confirmAt = false }) { Text(stringResource(R.string.cancel)) } },
-    )
+        confirmButton = { TextButton(onClick = { confirmAt = null; repo.pressFun(DashFn.AT, kind.title, on = true, pressed = press) }) { Text(stringResource(R.string.at_confirm_ok)) } },
+        dismissButton = { TextButton(onClick = { confirmAt = null }) { Text(stringResource(R.string.cancel)) } },
+    ) }
     if (pick) FunPicker(kind, FunKind.of(ids[1 - slot]), onPick = { repo.setFunButton(slot, it.id); pick = false }, onDismiss = { pick = false })
 
     // 開著＝亮框，作動＝整顆填色；兩者都用主題色，TC 和 EB 同一套。
@@ -129,9 +132,15 @@ fun FunButton(slot: Int, d: DashData, modifier: Modifier = Modifier, labelSize: 
             .combinedClickable(
                 onClick = {
                     // 開／關方向以 ECU 讀回的值為準（Session.setDash），不看畫面上的即時通道。
-                    // AT：畫面顯示沒開時要先確認；已開著（要關）就直接送。
-                    if (kind == FunKind.AT && st.on != true && loggedIn) confirmAt = true
-                    else repo.pressFun(kind.fn, kind.title)
+                    // AT（會讓 ECU 自己改油表）例外：方向照畫面明確送——顯示開著就送「關」（ECU 其實已經關了就什麼都不寫，
+                    // 不會反轉成開）；顯示沒開要先確認、確認了才送「開」
+                    // AT 一律不走反轉（on = null）：開啟只能由綁定連線的確認框送出。沒登入、沒連線時送「關」——
+                    // 不會開啟學習，只會回報要登入／沒連線（或 ECU 開著就關掉，跟畫面顯示的方向一致）
+                    when {
+                        kind == FunKind.AT && st.on == true -> repo.pressFun(DashFn.AT, kind.title, on = false)
+                        kind == FunKind.AT -> (if (loggedIn) repo.dashPress() else null)?.let { confirmAt = it } ?: repo.pressFun(DashFn.AT, kind.title, on = false)
+                        else -> repo.pressFun(kind.fn, kind.title)
+                    }
                 },
                 onLongClick = { pick = true },
             ),
