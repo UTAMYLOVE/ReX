@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -66,13 +67,14 @@ import rx.session.Presets
 import rx.session.SessionState
 
 /*
- * 夜櫻的外殼：頂列（字標＋連線狀態）、三個分頁（監控／健檢／設定）、連線狀態視窗、連線設定。
+ * 夜櫻的外殼：頂列（字標＋連線狀態）、四個分頁（監控／健檢／調校／設定）、連線狀態視窗、連線設定。
  * ReX 原本的畫面（儀表、示波、通道、更多）都不放；它們的程式還在，只是夜櫻不用。
  */
 
 internal enum class YzTab(val label: Int, val icon: ImageVector) {
     Monitor(R.string.tab_monitor, Icons.Filled.Home),
     Health(R.string.tab_health, Icons.Filled.Favorite),
+    Tune(R.string.tab_map, Icons.Filled.Build),
     Settings(R.string.tab_settings, Icons.Filled.Settings),
 }
 
@@ -161,6 +163,7 @@ private fun YzRoot(startTab: String?) {
                 if (target == null) YzIdleHint(onSettings = editConnection)
             }
             YzTab.Health -> YzHealthTab()
+            YzTab.Tune -> Box(Modifier.fillMaxSize()) { TuneScreen() }
             YzTab.Settings -> YzSettings(onEditConnection = editConnection, onStatus = { showSheet = true })
         }
     }

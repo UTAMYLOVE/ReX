@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_import_label">导入到 ReX 体验模式</string>
+    <string name="share_import_label">导入到夜樱体验模式</string>
 
     <string name="cancel">取消</string>
     <string name="close">关闭</string>
@@ -47,7 +47,7 @@
     <string name="conn_find">自动寻找</string>
     <string name="conn_not_found">没找到车子。请确认手机跟车子连在同一个 WiFi。</string>
     <string name="conn_xtune_kicked">连接时 XTune 会被断开。</string>
-    <string name="lan_needed">ReX 需要“附近的设备”权限，才能通过 WiFi 连接 ECU 和电脑。</string>
+    <string name="lan_needed">夜樱 需要“附近的设备”权限，才能通过 WiFi 连接 ECU 和电脑。</string>
     <string name="lan_allow">允许</string>
     <string name="lan_settings">打开设置</string>
     <string name="conn_password">ECU 密码（留空＝出厂默认 888888）</string>
@@ -75,10 +75,10 @@
     <string name="select_all">全选</string>
     <string name="select_none">全不选</string>
 
-    <string name="demo_hint">选一份骑乘记录，ReX 会把它当成车子重播一次。</string>
+    <string name="demo_hint">选一份骑乘记录，夜樱会把它当成车子重播一次。</string>
     <string name="demo_builtin">▶ 范例记录</string>
     <string name="demo_empty">还没有记录。</string>
-    <string name="demo_share_hint">也可以在 XTune 的记录清单按「分享」，选 ReX。</string>
+    <string name="demo_share_hint">也可以在 XTune 的记录清单按「分享」，选夜樱。</string>
     <string name="demo_added">已加入体验模式：%s</string>
     <string name="demo_import_failed">导入失败：%s</string>
     <string name="err_read_file">读不到文件</string>
@@ -149,7 +149,7 @@
     <string name="set_keep_screen">连接时屏幕不关</string>
     <string name="set_background">背景运行</string>
     <string name="set_run_after_close">滑掉 App 后继续连接</string>
-    <string name="set_run_after_close_hint">关闭时，把 ReX 从最近使用的 App 滑掉就会停止。</string>
+    <string name="set_run_after_close_hint">关闭时，把夜樱从最近使用的 App 滑掉就会停止。</string>
     <string name="set_idle_stop">熄火后自动断线</string>
     <string name="set_minutes">%d 分钟</string>
     <string name="set_never">不断线</string>
@@ -163,7 +163,7 @@
     <string name="set_vehicle_import">导入 ControlFile XML（可选）</string>
     <string name="set_vehicle_use_builtin">改用内置定义</string>
     <string name="set_about">关于</string>
-    <string name="set_about_readonly">ReX 平常只读数据；连线时会写入要 ECU 广播哪些数据的设置，除此之外只有在你按仪表上的功能键、在「调校」页开始实时调校、更改调校密码，或做 QB 烧录时，才会写入 ECU。</string>
+    <string name="set_about_readonly">夜樱 平常只读数据；连线时会写入要 ECU 广播哪些数据的设置，除此之外只有在你按仪表上的功能键、在「调校」页开始实时调校、更改调校密码，或做 QB 烧录时，才会写入 ECU。</string>
     <string name="theme_emerald">翠晶（暗）</string>
     <string name="theme_ruby">绯焰（暗）</string>
     <string name="theme_topaz">曦光（浅）</string>
@@ -183,7 +183,7 @@
     <string name="diag_sync_on">已连上</string>
     <string name="diag_sync_off">未连上</string>
 
-    <string name="notif_channel">ReX 连接</string>
+    <string name="notif_channel">夜樱 连接</string>
     <string name="notif_connecting">连接中…</string>
     <string name="notif_waiting">等待车辆回应…</string>
     <string name="notif_reconnecting">重新连接中…</string>
@@ -312,7 +312,7 @@
     <string name="map_log_row">%1$s  MAP %2$d → %3$d · %4$s · %5$d rpm · %6$d km/h</string>
     <string name="map_log_title">油图（目前 MAP %1$s）</string>
     <string name="map_pick_title">切换油图</string>
-    <string name="notif_alert_channel">ReX 提醒</string>
+    <string name="notif_alert_channel">夜樱 提醒</string>
     <string name="pick_field_title">这一格要显示什么</string>
     <string name="pick_row_title">悬浮窗第 %1$d 列</string>
     <string name="ride_max">最高</string>
@@ -394,7 +394,7 @@
     <string name="ov_allow">允许</string>
     <string name="ov_closed">悬浮小仪表已关闭，下次连线会再出现。</string>
     <string name="ov_first_hint">悬浮小仪表：拖到下方 ✕ 可以关闭，点两下回到夜樱。</string>
-    <string name="yz_about">夜樱以开源的 ReX（作者 xeno-hf）为基础，依 GPL-3.0 授权开源。平常只读取资料；只有你在油图视窗解锁切换时，才会写入车上电脑。</string>
+    <string name="yz_about">夜樱以开源的 ReX（作者 xeno-hf，含实时调校）为基础，依 GPL-3.0 授权开源。监控只读资料；只有你在油图视窗切换 MAP、在「调校」页按「开始调校」、改调校密码或做 QB 烧录时，才会写入车上电脑。调校写入的功能来自 ReX，尚未经实车验证：先备份，停车状态下再调。</string>
     <string name="yz_source">原始码：github.com/UTAMYLOVE/rex</string>
     <string name="yz_conn_log">连线纪录</string>
     <string name="yz_conn_log_hint">连不上时，把这页截图给开发者看。</string>
@@ -460,7 +460,7 @@
     <string name="sync_tunepack_closed">电脑关闭了连接。如果一直这样，请更新电脑上的 XenoBrex。</string>
     <string name="sync_tunepack_ok">调校包已更新。</string>
     <string name="tune_title">实时调校</string>
-    <string name="tune_intro">开始时 ReX 会整份读回 ECU 并存一份备份，随时可以一键写回。</string>
+    <string name="tune_intro">开始时夜樱会整份读回 ECU 并存一份备份，随时可以一键写回。</string>
     <string name="tune_opening">正在确认 ECU 型号与版本…</string>
     <string name="tune_reading">正在读回 ECU：%1$d / %2$d 张表</string>
     <string name="tune_no_pack">这台 ECU（%1$s，Table ID %2$s）还没有调校包。在电脑上开 XenoBrex，然后在这里按「立即同步」；会拿到最后连过的那台 ECU 的调校包。或在下方导入 XTune 安装档，手机就能自己做调校包。</string>
@@ -532,7 +532,7 @@
     <string name="tune_stock_err_incomplete">开始调校时有 %1$d 张表读不到；还原原厂调校需要完整的备份。</string>
     <string name="tune_stock_err_no_stock">这份调校包是用 XTune 版型做的，不是官方原厂档，没有原厂值。</string>
     <string name="xt_title">XTune 安装档</string>
-    <string name="xt_hint">导入你自己的 XTune 安装档（Android 手机版的 .xapk／.apks）。ReX 从里面读密钥与定义档，之后不用跟 XenoBrex 同步，手机自己就能做调校包：拿得到跟 ECU 同一版的官方原厂档就用它（要联网），否则用 XTune 版型加上 ECU 读到的 IO 设置。不会执行安装档里的任何程序，密钥只存在这部手机上。</string>
+    <string name="xt_hint">导入你自己的 XTune 安装档（Android 手机版的 .xapk／.apks）。夜樱从里面读密钥与定义档，之后不用跟 XenoBrex 同步，手机自己就能做调校包：拿得到跟 ECU 同一版的官方原厂档就用它（要联网），否则用 XTune 版型加上 ECU 读到的 IO 设置。不会执行安装档里的任何程序，密钥只存在这部手机上。</string>
     <string name="xt_status">已导入：%1$d 个定义档（%2$s）。</string>
     <string name="xt_none">还没导入。</string>
     <string name="xt_import">导入 XTune 安装档…</string>
@@ -553,7 +553,7 @@
     <string name="qb_offer">车种：%1$s\n固件：%2$s\n原厂调校：%3$s（C%4$s → C%5$d）\n共 %6$d 步，约 %7$d 分钟。\n完成前不要关电门或断线。未经实车实测，使用者自行承担风险。</string>
     <string name="qb_go">开始烧录</string>
     <string name="qb_cancel">取消</string>
-    <string name="qb_burning">烧录中… %1$d / %2$d\n保持电门开着、手机连着，不要关掉 ReX。烧录中 ReX 不会自己断开连线（「断开」按钮会先收起来；通知栏的「停止」会等烧完才做）。</string>
+    <string name="qb_burning">烧录中… %1$d / %2$d\n保持电门开着、手机连着，不要关掉夜樱。烧录中夜樱不会自己断开连线（「断开」按钮会先收起来；通知栏的「停止」会等烧完才做）。</string>
     <string name="qb_done">QB 完成，ECU 每一步都确认了，调校密码已回到 888888。请关电门至少 10 秒，再重新连线。</string>
     <string name="qb_differs">开机后 ECU 跟原厂调校不同的表：%1$s。ECU 会照目前的 MAP 把骑乘按钮的设置（起步控制等级等）套进这些表，这类表不同属正常；列出其他表的话，请到实时调校查看。</string>
     <string name="qb_failed">QB 中断：%1$s\nECU 可能要再烧一次才能开机。之后如果登录失败，ECU 的调校密码可能已经回到出厂的 888888：请在连线窗口把密码栏清空再连线。</string>
@@ -570,12 +570,12 @@
     <string name="set_password_change">更改密码</string>
     <string name="pw_new">新密码（6 位数字）</string>
     <string name="pw_repeat">再输入一次新密码</string>
-    <string name="pw_notes">• 立即生效。ECU 在关电门时才会保存；重开后新密码若不能用，旧密码仍可用。\n• 请记下新密码。ReX 没有找回或重设密码的功能：QB 烧录会让密码回到 888888，但 ReX 的 QB 也要先登录才能做。\n• 未经实车实测，使用者自行承担风险。</string>
+    <string name="pw_notes">• 立即生效。ECU 在关电门时才会保存；重开后新密码若不能用，旧密码仍可用。\n• 请记下新密码。夜樱没有找回或重设密码的功能：QB 烧录会让密码回到 888888，但夜樱的 QB 也要先登录才能做。\n• 未经实车实测，使用者自行承担风险。</string>
     <string name="pw_mismatch">两次输入不同。</string>
-    <string name="pw_done">已更改。之后 ReX 会用新密码连线。</string>
+    <string name="pw_done">已更改。之后夜樱会用新密码连线。</string>
     <string name="pw_failed">没有更改：%s</string>
     <string name="qb_err_changed">准备好之后连线换过了（断过线或换了 ECU）。请重新「下载并检查」。</string>
-    <string name="qb_err_background">手机现在不能让 ReX 在后台继续运行（iPhone／iPad：要允许 ReX 使用定位，而且连线之后要收到过一次新的定位（ReX 要在前台时连线）；Android：ReX 的前台服务要在运行）。锁屏或切到别的 App 可能让烧录停在一半，所以没有开始。请允许之后重新连线再试。</string>
-    <string name="pw_unknown">ECU 没有回复，不确定有没有改成功。ReX 仍存着旧密码，并会断开这条连线、重新连线（用旧密码登录）。重连后登录被拒绝的话，可能是 ECU 已经改了：请在连线窗口的密码栏输入你刚才设的新密码再连线（ECU 没有回应的登录失败不算）。</string>
-    <string name="pw_done_unsaved">ECU 已更改，但新密码没能存进这部手机（这次连线照常可用；ReX 关掉之前也会记着它）。重新打开 ReX 之后，请在连线窗口的密码栏输入新密码。</string>
+    <string name="qb_err_background">手机现在不能让夜樱在后台继续运行（iPhone／iPad：要允许夜樱使用定位，而且连线之后要收到过一次新的定位（夜樱要在前台时连线）；Android：夜樱的前台服务要在运行）。锁屏或切到别的 App 可能让烧录停在一半，所以没有开始。请允许之后重新连线再试。</string>
+    <string name="pw_unknown">ECU 没有回复，不确定有没有改成功。夜樱仍存着旧密码，并会断开这条连线、重新连线（用旧密码登录）。重连后登录被拒绝的话，可能是 ECU 已经改了：请在连线窗口的密码栏输入你刚才设的新密码再连线（ECU 没有回应的登录失败不算）。</string>
+    <string name="pw_done_unsaved">ECU 已更改，但新密码没能存进这部手机（这次连线照常可用；夜樱关掉之前也会记着它）。重新打开夜樱之后，请在连线窗口的密码栏输入新密码。</string>
 </resources>

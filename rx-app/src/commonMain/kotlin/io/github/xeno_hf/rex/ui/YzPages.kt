@@ -321,12 +321,15 @@ fun YzSettings(onEditConnection: () -> Unit, onStatus: () -> Unit) {
         YzMonitorSettings()
         YzOverlaySettings()
         YzAiSettings()
-        YzSection(5, stringResource(R.string.set_look)) {
+        // 調校相關：跟電腦（XenoBrex）同步調校包與錄製、改 ECU 調校密碼
+        YzSection(5, stringResource(R.string.set_sync)) { SyncSettings(title = false) }
+        YzSection(6, stringResource(R.string.set_password)) { PasswordSettings(title = false) }
+        YzSection(7, stringResource(R.string.set_look)) {
             val theme by repo.theme.collectAsState()
             val cur = if (theme == ThemeChoice.YOZAKURA) ThemeChoice.YOZAKURA else ThemeChoice.NIPPON
             YzSegmented(listOf(ThemeChoice.NIPPON, ThemeChoice.YOZAKURA).map { it to stringResource(it.label) }, cur, { repo.setTheme(it) })
         }
-        YzSection(6, stringResource(R.string.set_about)) {
+        YzSection(8, stringResource(R.string.set_about)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YzDecal(scale = 0.8f)
                 Spacer(Modifier.width(14.dp))

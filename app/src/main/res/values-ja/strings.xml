@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_import_label">ReX のデモモードに取り込む</string>
+    <string name="share_import_label">夜桜 のデモモードに取り込む</string>
 
     <string name="cancel">キャンセル</string>
     <string name="close">閉じる</string>
@@ -75,10 +75,10 @@
     <string name="select_all">すべて選択</string>
     <string name="select_none">選択解除</string>
 
-    <string name="demo_hint">走行ログを選ぶと、ReX がバイクの代わりに再生します。</string>
+    <string name="demo_hint">走行ログを選ぶと、夜桜がバイクの代わりに再生します。</string>
     <string name="demo_builtin">▶ サンプルログ</string>
     <string name="demo_empty">ログがまだありません。</string>
-    <string name="demo_share_hint">XTune のログ一覧で「共有」を押し、ReX を選んでも取り込めます。</string>
+    <string name="demo_share_hint">XTune のログ一覧で「共有」を押し、夜桜を選んでも取り込めます。</string>
     <string name="demo_added">デモモードに追加しました：%s</string>
     <string name="demo_import_failed">取り込みに失敗しました：%s</string>
     <string name="err_read_file">ファイルを読み込めません</string>
@@ -149,7 +149,7 @@
     <string name="set_keep_screen">接続中は画面を消さない</string>
     <string name="set_background">バックグラウンド</string>
     <string name="set_run_after_close">アプリをスワイプで閉じても接続を続ける</string>
-    <string name="set_run_after_close_hint">オフのときは、最近使ったアプリから ReX をスワイプすると停止します。</string>
+    <string name="set_run_after_close_hint">オフのときは、最近使ったアプリから夜桜をスワイプすると停止します。</string>
     <string name="set_idle_stop">エンジン停止後に自動切断</string>
     <string name="set_minutes">%d 分</string>
     <string name="set_never">切断しない</string>
@@ -163,7 +163,7 @@
     <string name="set_vehicle_import">ControlFile XML を読み込む（任意）</string>
     <string name="set_vehicle_use_builtin">内蔵定義を使う</string>
     <string name="set_about">このアプリについて</string>
-    <string name="set_about_readonly">ReX は通常データを読み取るだけです。接続時には、ECU に配信させるデータの設定を書き込みます。それ以外に ECU に書き込むのは、メーターの機能ボタンを使ったとき、「調整」画面でリアルタイム調整を始めたとき、チューニングパスワードを変更したとき、QB 書き込みを行ったときだけです。</string>
+    <string name="set_about_readonly">夜桜 は通常データを読み取るだけです。接続時には、ECU に配信させるデータの設定を書き込みます。それ以外に ECU に書き込むのは、メーターの機能ボタンを使ったとき、「調整」画面でリアルタイム調整を始めたとき、チューニングパスワードを変更したとき、QB 書き込みを行ったときだけです。</string>
     <string name="theme_emerald">Emerald（ダーク）</string>
     <string name="theme_ruby">Ruby（ダーク）</string>
     <string name="theme_topaz">Topaz（ライト）</string>
@@ -183,7 +183,7 @@
     <string name="diag_sync_on">接続済み</string>
     <string name="diag_sync_off">未接続</string>
 
-    <string name="notif_channel">ReX 接続</string>
+    <string name="notif_channel">夜桜 接続</string>
     <string name="notif_connecting">接続しています…</string>
     <string name="notif_waiting">バイクの応答を待っています…</string>
     <string name="notif_reconnecting">再接続しています…</string>
@@ -312,7 +312,7 @@
     <string name="map_log_row">%1$s  MAP %2$d → %3$d · %4$s · %5$d rpm · %6$d km/h</string>
     <string name="map_log_title">燃調マップ（現在 MAP %1$s）</string>
     <string name="map_pick_title">燃調マップ切替</string>
-    <string name="notif_alert_channel">ReX のお知らせ</string>
+    <string name="notif_alert_channel">夜桜 のお知らせ</string>
     <string name="pick_field_title">この枠に表示する項目</string>
     <string name="pick_row_title">フローティング %1$d 行目</string>
     <string name="ride_max">最高</string>
@@ -394,7 +394,7 @@
     <string name="ov_allow">許可</string>
     <string name="ov_closed">フローティングメーターを閉じました。次回の接続でまた表示されます。</string>
     <string name="ov_first_hint">フローティングメーター：下の ✕ へドラッグで閉じる、ダブルタップで夜桜を開きます。</string>
-    <string name="yz_about">夜桜は xeno-hf 氏のオープンソースアプリ ReX をもとにしており、GPL-3.0 で公開しています。通常はデータを読むだけで、燃調マップ画面でロック解除して切り替えたときだけ ECU に書き込みます。</string>
+    <string name="yz_about">夜桜は xeno-hf 氏のオープンソースアプリ ReX（リアルタイムチューニングを含む）をもとにしており、GPL-3.0 で公開しています。モニターはデータを読むだけです。燃調マップ画面でマップを切り替えたとき、「チューニング」タブで開始したとき、チューニングパスワードの変更、QB 書き込みのときだけ ECU に書き込みます。書き込み機能は ReX 由来で実車未検証です。必ずバックアップし、停車した状態で行ってください。</string>
     <string name="yz_source">ソースコード：github.com/UTAMYLOVE/rex</string>
     <string name="yz_conn_log">接続ログ</string>
     <string name="yz_conn_log_hint">接続できないときは、このページのスクリーンショットを開発者に送ってください。</string>
@@ -532,7 +532,7 @@
     <string name="tune_stock_err_incomplete">調整開始時に %1$d 個のテーブルを読み込めませんでした。純正チューンに戻すには完全なバックアップが必要です。</string>
     <string name="tune_stock_err_no_stock">このチューニングパックは XTune のテンプレートから作られたもので、公式の純正ファイルではないため純正値がありません。</string>
     <string name="xt_title">XTune インストーラー</string>
-    <string name="xt_hint">ご自身の XTune インストーラー（Android 版の .xapk／.apks）を読み込みます。ReX はそこから鍵と定義ファイルを読み取り、XenoBrex と同期しなくてもこのスマホでチューニングパックを作れるようになります（ECU と同じバージョンの公式純正チューンを取得できればそれを使い（ネットワーク接続が必要）、できなければ XTune のテンプレートと ECU から読み出した IO 設定を使用）。インストーラー内のプログラムは実行しません。鍵はこのスマホにだけ保存されます。</string>
+    <string name="xt_hint">ご自身の XTune インストーラー（Android 版の .xapk／.apks）を読み込みます。夜桜はそこから鍵と定義ファイルを読み取り、XenoBrex と同期しなくてもこのスマホでチューニングパックを作れるようになります（ECU と同じバージョンの公式純正チューンを取得できればそれを使い（ネットワーク接続が必要）、できなければ XTune のテンプレートと ECU から読み出した IO 設定を使用）。インストーラー内のプログラムは実行しません。鍵はこのスマホにだけ保存されます。</string>
     <string name="xt_status">読み込み済み：定義ファイル %1$d 個（%2$s）。</string>
     <string name="xt_none">まだ読み込んでいません。</string>
     <string name="xt_import">XTune インストーラーを読み込む…</string>
@@ -553,7 +553,7 @@
     <string name="qb_offer">車種：%1$s\nファームウェア：%2$s\n純正チューニング：%3$s（C%4$s → C%5$d）\n全 %6$d ステップ、約 %7$d 分。\n完了するまでイグニッションを切ったり切断したりしないでください。実車では未検証です。自己責任でご利用ください。</string>
     <string name="qb_go">書き込み開始</string>
     <string name="qb_cancel">キャンセル</string>
-    <string name="qb_burning">書き込み中… %1$d / %2$d\nイグニッションをオンのまま、スマホを接続したままにし、ReX を閉じないでください。書き込み中、ReX は自分からは切断しません（「切断」ボタンは隠れます。通知の「停止」は書き込みが終わってから実行されます）。</string>
+    <string name="qb_burning">書き込み中… %1$d / %2$d\nイグニッションをオンのまま、スマホを接続したままにし、夜桜を閉じないでください。書き込み中、夜桜は自分からは切断しません（「切断」ボタンは隠れます。通知の「停止」は書き込みが終わってから実行されます）。</string>
     <string name="qb_done">QB が完了し、ECU がすべてのステップを確認しました。チューニングパスワードは 888888 に戻りました。イグニッションを 10 秒以上切ってから、もう一度接続してください。</string>
     <string name="qb_differs">起動後、ECU が純正チューニングと異なるテーブル：%1$s。ECU は現在の MAP のライディングボタン設定（ローンチコントロールのレベルなど）をこれらのテーブルに適用するため、これらが異なるのは正常です。ほかのテーブルが表示された場合はライブチューニングで確認してください。</string>
     <string name="qb_failed">QB が中断しました：%1$s\nもう一度書き込むまで ECU が起動しない場合があります。その後ログインに失敗する場合、チューニングパスワードが出荷時の 888888 に戻っている可能性があります。接続画面のパスワード欄を空にして接続し直してください。</string>
@@ -570,12 +570,12 @@
     <string name="set_password_change">パスワードを変更</string>
     <string name="pw_new">新しいパスワード（6 桁）</string>
     <string name="pw_repeat">もう一度入力</string>
-    <string name="pw_notes">• すぐに有効になります。ECU はイグニッションを切ったときに保存します。再起動後に新しいパスワードが使えない場合は、古いパスワードがそのまま使えます。\n• 必ず控えてください。ReX には忘れたパスワードを調べたり初期化したりする機能はありません。QB で全体を書き込むとパスワードは 888888 に戻りますが、ReX の QB もログイン済みでないと実行できません。\n• 実車では未検証です。自己責任でご利用ください。</string>
+    <string name="pw_notes">• すぐに有効になります。ECU はイグニッションを切ったときに保存します。再起動後に新しいパスワードが使えない場合は、古いパスワードがそのまま使えます。\n• 必ず控えてください。夜桜には忘れたパスワードを調べたり初期化したりする機能はありません。QB で全体を書き込むとパスワードは 888888 に戻りますが、夜桜の QB もログイン済みでないと実行できません。\n• 実車では未検証です。自己責任でご利用ください。</string>
     <string name="pw_mismatch">2 回の入力が一致しません。</string>
-    <string name="pw_done">変更しました。今後 ReX は新しいパスワードで接続します。</string>
+    <string name="pw_done">変更しました。今後夜桜は新しいパスワードで接続します。</string>
     <string name="pw_failed">変更されませんでした：%s</string>
     <string name="qb_err_changed">準備したあとで接続が変わりました（切断された、または別の ECU が応答しました）。もう一度「ダウンロードして確認」してください。</string>
-    <string name="qb_err_background">いまは ReX をバックグラウンドで動かし続けられません（iPhone／iPad：ReX に位置情報の使用を許可し、接続後に新しい位置情報を一度取得している必要があります（ReX を前面に表示した状態で接続してください）。Android：ReX のフォアグラウンドサービスが動作している必要があります）。画面ロックやアプリの切り替えで書き込みが途中で止まるおそれがあるため、開始していません。許可してから接続し直し、もう一度お試しください。</string>
-    <string name="pw_unknown">ECU から応答がなく、変更されたかどうか分かりません。ReX には古いパスワードが保存されたままで、この接続をいったん切って接続し直します（古いパスワードでログインします）。再接続後にログインが拒否された場合は、ECU 側で変更されている可能性があります。接続画面のパスワード欄にいま設定した新しいパスワードを入力して接続し直してください（ECU から応答がないログイン失敗は該当しません）。</string>
-    <string name="pw_done_unsaved">ECU のパスワードは変更されましたが、新しいパスワードをこの端末に保存できませんでした（この接続はそのまま使え、ReX を終了するまでは覚えています）。ReX を開き直したあとは、接続画面のパスワード欄に新しいパスワードを入力してください。</string>
+    <string name="qb_err_background">いまは夜桜をバックグラウンドで動かし続けられません（iPhone／iPad：夜桜に位置情報の使用を許可し、接続後に新しい位置情報を一度取得している必要があります（夜桜を前面に表示した状態で接続してください）。Android：夜桜のフォアグラウンドサービスが動作している必要があります）。画面ロックやアプリの切り替えで書き込みが途中で止まるおそれがあるため、開始していません。許可してから接続し直し、もう一度お試しください。</string>
+    <string name="pw_unknown">ECU から応答がなく、変更されたかどうか分かりません。夜桜には古いパスワードが保存されたままで、この接続をいったん切って接続し直します（古いパスワードでログインします）。再接続後にログインが拒否された場合は、ECU 側で変更されている可能性があります。接続画面のパスワード欄にいま設定した新しいパスワードを入力して接続し直してください（ECU から応答がないログイン失敗は該当しません）。</string>
+    <string name="pw_done_unsaved">ECU のパスワードは変更されましたが、新しいパスワードをこの端末に保存できませんでした（この接続はそのまま使え、夜桜を終了するまでは覚えています）。夜桜を開き直したあとは、接続画面のパスワード欄に新しいパスワードを入力してください。</string>
 </resources>

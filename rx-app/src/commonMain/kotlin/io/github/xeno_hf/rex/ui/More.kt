@@ -269,7 +269,7 @@ private fun SettingsPane() {
  * ECU 調校密碼：連上並登入後才能改。仍是出廠預設時提醒；改之前在對話框講清楚保存時機、忘記的後果與風險。
  */
 @Composable
-private fun PasswordSettings() {
+internal fun PasswordSettings(title: Boolean = true) {
     val repo = LocalRepo.current
     val loggedIn by repo.ecuLoggedIn.collectAsState()
     val isDefault by repo.ecuPasswordIsDefault.collectAsState()
@@ -279,7 +279,7 @@ private fun PasswordSettings() {
     // 開確認框那一刻的連線：按確認時還要是這一條（中間斷過線、換了 ECU 就不送）
     var ticket by remember { mutableStateOf<io.github.xeno_hf.rex.Repo.PasswordTicket?>(null) }
     val outcome by repo.passwordOutcome.collectAsState()
-    SectionTitle(stringResource(R.string.set_password))
+    if (title) SectionTitle(stringResource(R.string.set_password))
     val usable = loggedIn && target is io.github.xeno_hf.rex.Target.Ecu
     if (!usable) Text(stringResource(R.string.set_password_offline), color = RxColors.muted, fontSize = 13.sp)
     else {
@@ -340,10 +340,10 @@ private fun PasswordSettings() {
 
 /** 「同步到電腦」：跟 XenoBrex 配對、連線時送即時資料、同步錄製與油圖定義。 */
 @Composable
-private fun SyncSettings() {
+internal fun SyncSettings(title: Boolean = true) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
-    SectionTitle(stringResource(R.string.set_sync))
+    if (title) SectionTitle(stringResource(R.string.set_sync))
     // 沒有區網權限時，配對和同步改成要權限，不去開 socket
     val lan = rememberLocalNetworkAccess()
     LocalNetworkNotice(lan)

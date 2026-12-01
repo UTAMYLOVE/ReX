@@ -141,7 +141,7 @@ fun main(args: Array<String>) {
     Thread.sleep(500)
     repo.mapNow.value = 2
     repo.setTheme(ThemeChoice.YOZAKURA)
-    for (tab in listOf("Monitor", "Health", "Settings")) {
+    for (tab in listOf("Monitor", "Health", "Settings", "Tune")) {
         shot("app_${tab.lowercase()}", 412, 892, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = tab) }
     }
     repo.setTheme(ThemeChoice.NIPPON)

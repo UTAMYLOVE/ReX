@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Yozakura</string>
-    <string name="share_import_label">Import to ReX demo mode</string>
+    <string name="share_import_label">Import to Yozakura demo mode</string>
 
     <!-- 通用 -->
     <string name="cancel">Cancel</string>
@@ -52,8 +52,8 @@
     <string name="conn_finding">Searching…</string>
     <string name="conn_find">Find automatically</string>
     <string name="conn_not_found">Bike not found. Make sure the phone and the bike are on the same WiFi.</string>
-    <string name="conn_xtune_kicked">XTune will be disconnected while ReX is connected.</string>
-    <string name="lan_needed">ReX needs the Nearby devices permission to reach the ECU and your computer over Wi-Fi.</string>
+    <string name="conn_xtune_kicked">XTune will be disconnected while Yozakura is connected.</string>
+    <string name="lan_needed">Yozakura needs the Nearby devices permission to reach the ECU and your computer over Wi-Fi.</string>
     <string name="lan_allow">Allow</string>
     <string name="lan_settings">Open settings</string>
     <string name="conn_password">ECU password (blank = factory default 888888)</string>
@@ -65,7 +65,7 @@
     <string name="conn_bike_wifi">Bike WiFi</string>
     <string name="conn_wifi_name">Name (empty = use current WiFi)</string>
     <string name="conn_wifi_password">WiFi password</string>
-    <string name="conn_wifi_hint">If set, ReX joins the bike WiFi separately and the phone keeps its normal network.</string>
+    <string name="conn_wifi_hint">If set, Yozakura joins the bike WiFi separately and the phone keeps its normal network.</string>
     <string name="conn_network">Network</string>
     <string name="conn_bind_auto">Auto</string>
     <string name="conn_bind_wifi">WiFi only</string>
@@ -83,10 +83,10 @@
     <string name="select_none">None</string>
 
     <!-- 體驗模式 -->
-    <string name="demo_hint">Pick a ride log and ReX will replay it as if it were the bike.</string>
+    <string name="demo_hint">Pick a ride log and Yozakura will replay it as if it were the bike.</string>
     <string name="demo_builtin">▶ Sample ride</string>
     <string name="demo_empty">No logs yet.</string>
-    <string name="demo_share_hint">You can also tap “Share” in XTune’s log list and choose ReX.</string>
+    <string name="demo_share_hint">You can also tap “Share” in XTune’s log list and choose Yozakura.</string>
     <string name="demo_added">Added to demo mode: %s</string>
     <string name="demo_import_failed">Import failed: %s</string>
     <string name="err_read_file">Cannot read the file</string>
@@ -163,7 +163,7 @@
     <string name="set_keep_screen">Keep screen on while connected</string>
     <string name="set_background">Background</string>
     <string name="set_run_after_close">Keep running after swiping the app away</string>
-    <string name="set_run_after_close_hint">When off, swiping ReX away from recent apps stops it.</string>
+    <string name="set_run_after_close_hint">When off, swiping Yozakura away from recent apps stops it.</string>
     <string name="set_idle_stop">Auto-disconnect after engine off</string>
     <string name="set_minutes">%d min</string>
     <string name="set_never">Never</string>
@@ -177,7 +177,7 @@
     <string name="set_vehicle_import">Import ControlFile XML (optional)</string>
     <string name="set_vehicle_use_builtin">Use built-in definitions</string>
     <string name="set_about">About</string>
-    <string name="set_about_readonly">ReX normally only reads data. Connecting writes the setting that tells the ECU which data to broadcast; apart from that it writes to the ECU only when you use a dashboard button, start live tuning on the Tune page, change the tuning password, or run a QB flash.</string>
+    <string name="set_about_readonly">Yozakura normally only reads data. Connecting writes the setting that tells the ECU which data to broadcast; apart from that it writes to the ECU only when you use a dashboard button, start live tuning on the Tune page, change the tuning password, or run a QB flash.</string>
     <string name="theme_emerald">Emerald (dark)</string>
     <string name="theme_ruby">Ruby (dark)</string>
     <string name="theme_topaz">Topaz (light)</string>
@@ -199,7 +199,7 @@
     <string name="diag_sync_off">Not connected</string>
 
     <!-- 通知 -->
-    <string name="notif_channel">ReX connection</string>
+    <string name="notif_channel">Yozakura connection</string>
     <string name="notif_connecting">Connecting…</string>
     <string name="notif_waiting">Waiting for the bike…</string>
     <string name="notif_reconnecting">Reconnecting…</string>
@@ -329,7 +329,7 @@
     <string name="map_log_row">%1$s  MAP %2$d → %3$d · %4$s · %5$d rpm · %6$d km/h</string>
     <string name="map_log_title">Fuel map (now MAP %1$s)</string>
     <string name="map_pick_title">Switch fuel map</string>
-    <string name="notif_alert_channel">ReX alerts</string>
+    <string name="notif_alert_channel">Yozakura alerts</string>
     <string name="pick_field_title">Choose what this tile shows</string>
     <string name="pick_row_title">Floating gauge row %1$d</string>
     <string name="ride_max">max</string>
@@ -340,7 +340,7 @@
     <string name="set_ai_hint">Claude uses Anthropic\'s API, DeepSeek uses DeepSeek\'s API. Get a key from the provider; each explanation is billed to it. Leave auto off if you only want to ask when needed.</string>
     <string name="set_ai_key">%1$s API key</string>
     <string name="set_ai_model">Model</string>
-    <string name="set_auto_connect">Connect automatically when ReX opens</string>
+    <string name="set_auto_connect">Connect automatically when Yozakura opens</string>
     <string name="set_flash">Flash the rev bar</string>
     <string name="set_flash_rpm">Flash at (rpm)</string>
     <string name="set_flash_rpm_hint">The whole ring flashes at this rpm. On a CVT the rpm stays near one number at full throttle, so set it there or a little lower. Redline only sets where the red zone starts on the dial.</string>
@@ -358,7 +358,7 @@
     <string name="set_overlay_grant">Allow display over other apps</string>
     <string name="set_overlay_hint">Shown while connected when you leave Yozakura (e.g. for navigation). Drag to move, drag onto the ✕ at the bottom to close; tap to make it see-through for 4 s; double-tap to open Yozakura. A warning temporarily takes over the last row.</string>
     <string name="set_overlay_on">Show floating gauge</string>
-    <string name="set_overlay_perm">ReX needs permission to display over other apps.</string>
+    <string name="set_overlay_perm">Yozakura needs permission to display over other apps.</string>
     <string name="set_overlay_rows">Rows</string>
     <string name="set_redline">Redline (rpm)</string>
     <string name="set_style">Style</string>
@@ -410,7 +410,7 @@
     <string name="ov_allow">Allow</string>
     <string name="ov_closed">Floating gauge closed. It comes back next time you connect.</string>
     <string name="ov_first_hint">Floating gauge: drag it onto the ✕ at the bottom to close, double-tap to open Yozakura.</string>
-    <string name="yz_about">Yozakura is based on the open-source app ReX by xeno-hf and is released under GPL-3.0. It normally only reads data; it writes to the ECU only when you unlock and switch the map in the fuel-map window.</string>
+    <string name="yz_about">Yozakura is based on the open-source app ReX by xeno-hf (live tuning included) and is released under GPL-3.0. Monitoring only reads data. It writes to the ECU only when you switch the map in the fuel-map window, press Start tuning on the Tune tab, change the tuning password or run a QB flash. The tuning writes come from ReX and have not been tested on a real bike: back up first and tune with the bike parked.</string>
     <string name="yz_source">Source code: github.com/UTAMYLOVE/rex</string>
     <string name="yz_conn_log">Connection log</string>
     <string name="yz_conn_log_hint">If it will not connect, send a screenshot of this page to the developer.</string>
@@ -476,7 +476,7 @@
     <string name="sync_tunepack_closed">the computer closed the connection. If this keeps happening, update XenoBrex on the computer.</string>
     <string name="sync_tunepack_ok">Tune pack updated.</string>
     <string name="tune_title">Live tuning</string>
-    <string name="tune_intro">When you start, ReX reads the whole ECU and keeps a backup you can write back with one tap.</string>
+    <string name="tune_intro">When you start, Yozakura reads the whole ECU and keeps a backup you can write back with one tap.</string>
     <string name="tune_opening">Checking the ECU model and version…</string>
     <string name="tune_reading">Reading the ECU: %1$d / %2$d tables</string>
     <string name="tune_no_pack">No tune pack for this ECU (%1$s, Table ID %2$s) yet. Open XenoBrex on the computer and run Sync now here; it sends the pack for the ECU you last connected to. Or import your XTune package below; the phone then makes the pack itself.</string>
@@ -548,7 +548,7 @@
     <string name="tune_stock_err_incomplete">%1$d tables could not be read when tuning started; the stock tune needs a complete backup.</string>
     <string name="tune_stock_err_no_stock">The tune pack was made from the XTune template, not the official stock file, so it has no stock values.</string>
     <string name="xt_title">XTune package</string>
-    <string name="xt_hint">Import your own XTune installer (.xapk / .apks for Android phones). ReX reads the keys and definitions from it, and then makes tune packs on this phone without syncing with XenoBrex: from the official stock tune when one for the ECU\'s exact version can be fetched (needs a network connection), otherwise from the XTune template plus the IO configuration read from the ECU. Nothing in the package is run. The keys stay on this phone.</string>
+    <string name="xt_hint">Import your own XTune installer (.xapk / .apks for Android phones). Yozakura reads the keys and definitions from it, and then makes tune packs on this phone without syncing with XenoBrex: from the official stock tune when one for the ECU\'s exact version can be fetched (needs a network connection), otherwise from the XTune template plus the IO configuration read from the ECU. Nothing in the package is run. The keys stay on this phone.</string>
     <string name="xt_status">Imported: %1$d definition files (%2$s).</string>
     <string name="xt_none">Not imported yet.</string>
     <string name="xt_import">Import XTune package…</string>
@@ -569,7 +569,7 @@
     <string name="qb_offer">Vehicle: %1$s\nFirmware: %2$s\nStock tune: %3$s (C%4$s → C%5$d)\n%6$d steps, about %7$d min.\nDo not switch off or disconnect until it finishes. Not tested on a real vehicle; use at your own risk.</string>
     <string name="qb_go">Flash now</string>
     <string name="qb_cancel">Cancel</string>
-    <string name="qb_burning">Flashing… %1$d / %2$d\nKeep the ignition on and the phone connected. Do not close ReX. While flashing, ReX will not disconnect by itself (the Disconnect button is hidden; Stop in the notification is carried out after the flash has finished).</string>
+    <string name="qb_burning">Flashing… %1$d / %2$d\nKeep the ignition on and the phone connected. Do not close Yozakura. While flashing, Yozakura will not disconnect by itself (the Disconnect button is hidden; Stop in the notification is carried out after the flash has finished).</string>
     <string name="qb_done">QB finished and the ECU confirmed every step. The tuning password is back to 888888. Switch the ignition off for at least 10 seconds, then connect again.</string>
     <string name="qb_differs">After it started, the ECU differs from the stock tune in: %1$s. The ECU applies the riding-mode button settings of the current MAP (launch control level and so on) to these tables; those differing is normal. If other tables are listed, check them in live tuning.</string>
     <string name="qb_failed">QB stopped: %1$s\nThe ECU may not start until it is flashed again. If login fails afterwards, the tuning password may already be back to the factory 888888: clear the password field in the connect dialog and connect again.</string>
@@ -586,12 +586,12 @@
     <string name="set_password_change">Change password</string>
     <string name="pw_new">New password (6 digits)</string>
     <string name="pw_repeat">Repeat the new password</string>
-    <string name="pw_notes">• Takes effect right away. The ECU saves it when you switch the ignition off; if the new password doesn\'t work after a restart, the old one still does.\n• Write it down. ReX cannot recover or reset a forgotten password: a QB flash puts it back to 888888, but ReX must be logged in before it can run one.\n• Not tested on a real vehicle. Use at your own risk.</string>
+    <string name="pw_notes">• Takes effect right away. The ECU saves it when you switch the ignition off; if the new password doesn\'t work after a restart, the old one still does.\n• Write it down. Yozakura cannot recover or reset a forgotten password: a QB flash puts it back to 888888, but Yozakura must be logged in before it can run one.\n• Not tested on a real vehicle. Use at your own risk.</string>
     <string name="pw_mismatch">The two entries differ.</string>
-    <string name="pw_done">Password changed. ReX will use the new one from now on.</string>
+    <string name="pw_done">Password changed. Yozakura will use the new one from now on.</string>
     <string name="pw_failed">Not changed: %s</string>
     <string name="qb_err_changed">the connection changed after this was prepared (it dropped, or another ECU answered). Download and check again.</string>
-    <string name="qb_err_background">the phone cannot keep ReX running in the background right now (iPhone/iPad: allow ReX to use Location, and ReX must have received a fresh location fix since connecting (connect while ReX is in the foreground); Android: the ReX foreground service must be running). Locking the screen or switching apps could stop the flash halfway, so it was not started. Allow it, reconnect and try again.</string>
-    <string name="pw_unknown">The ECU did not answer, so it is not known whether the password changed. ReX still has the old password stored and now drops this connection and reconnects (logging in with the old password). If that login is rejected, the ECU may have changed it: enter the new password you just set in the password field of the connect dialog and connect again (a login the ECU does not answer does not count).</string>
-    <string name="pw_done_unsaved">The ECU password was changed, but the new password could not be stored on this phone (this connection keeps working, and ReX remembers it until it is closed). After you open ReX again, enter the new password in the password field of the connect dialog.</string>
+    <string name="qb_err_background">the phone cannot keep Yozakura running in the background right now (iPhone/iPad: allow Yozakura to use Location, and Yozakura must have received a fresh location fix since connecting (connect while Yozakura is in the foreground); Android: the Yozakura foreground service must be running). Locking the screen or switching apps could stop the flash halfway, so it was not started. Allow it, reconnect and try again.</string>
+    <string name="pw_unknown">The ECU did not answer, so it is not known whether the password changed. Yozakura still has the old password stored and now drops this connection and reconnects (logging in with the old password). If that login is rejected, the ECU may have changed it: enter the new password you just set in the password field of the connect dialog and connect again (a login the ECU does not answer does not count).</string>
+    <string name="pw_done_unsaved">The ECU password was changed, but the new password could not be stored on this phone (this connection keeps working, and Yozakura remembers it until it is closed). After you open Yozakura again, enter the new password in the password field of the connect dialog.</string>
 </resources>

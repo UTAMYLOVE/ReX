@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_import_label">匯入到 ReX 體驗模式</string>
+    <string name="share_import_label">匯入到夜櫻體驗模式</string>
 
     <string name="cancel">取消</string>
     <string name="close">關閉</string>
@@ -47,7 +47,7 @@
     <string name="conn_find">自動尋找</string>
     <string name="conn_not_found">沒找到車子。請確認手機跟車子連在同一個 WiFi。</string>
     <string name="conn_xtune_kicked">連線時 XTune 會被斷開。</string>
-    <string name="lan_needed">ReX 需要「附近的裝置」權限，才能透過 WiFi 連 ECU 和電腦。</string>
+    <string name="lan_needed">夜櫻 需要「附近的裝置」權限，才能透過 WiFi 連 ECU 和電腦。</string>
     <string name="lan_allow">允許</string>
     <string name="lan_settings">打開設定</string>
     <string name="conn_password">ECU 密碼（留空＝出廠預設 888888）</string>
@@ -75,10 +75,10 @@
     <string name="select_all">全選</string>
     <string name="select_none">全不選</string>
 
-    <string name="demo_hint">選一份騎乘紀錄，ReX 會把它當成車子重播一次。</string>
+    <string name="demo_hint">選一份騎乘紀錄，夜櫻會把它當成車子重播一次。</string>
     <string name="demo_builtin">▶ 範例紀錄</string>
     <string name="demo_empty">還沒有紀錄。</string>
-    <string name="demo_share_hint">也可以在 XTune 的紀錄清單按「分享」，選 ReX。</string>
+    <string name="demo_share_hint">也可以在 XTune 的紀錄清單按「分享」，選夜櫻。</string>
     <string name="demo_added">已加入體驗模式：%s</string>
     <string name="demo_import_failed">匯入失敗：%s</string>
     <string name="err_read_file">讀不到檔案</string>
@@ -149,7 +149,7 @@
     <string name="set_keep_screen">連線時螢幕不關</string>
     <string name="set_background">背景執行</string>
     <string name="set_run_after_close">滑掉 App 後繼續連線</string>
-    <string name="set_run_after_close_hint">關閉時，把 ReX 從最近使用的 App 滑掉就會停止。</string>
+    <string name="set_run_after_close_hint">關閉時，把夜櫻從最近使用的 App 滑掉就會停止。</string>
     <string name="set_idle_stop">熄火後自動斷線</string>
     <string name="set_minutes">%d 分鐘</string>
     <string name="set_never">不斷線</string>
@@ -163,7 +163,7 @@
     <string name="set_vehicle_import">匯入 ControlFile XML（選用）</string>
     <string name="set_vehicle_use_builtin">改用內建定義</string>
     <string name="set_about">關於</string>
-    <string name="set_about_readonly">ReX 平常只讀資料；連線時會寫入要 ECU 廣播哪些資料的設定，除此之外只有在你按儀表上的功能鈕、在「調校」頁開始即時調校、更改調校密碼，或做 QB 燒錄時，才會寫入 ECU。</string>
+    <string name="set_about_readonly">夜櫻 平常只讀資料；連線時會寫入要 ECU 廣播哪些資料的設定，除此之外只有在你按儀表上的功能鈕、在「調校」頁開始即時調校、更改調校密碼，或做 QB 燒錄時，才會寫入 ECU。</string>
     <string name="theme_emerald">翠晶（暗）</string>
     <string name="theme_ruby">緋焰（暗）</string>
     <string name="theme_topaz">曦光（淺）</string>
@@ -183,7 +183,7 @@
     <string name="diag_sync_on">已連上</string>
     <string name="diag_sync_off">未連上</string>
 
-    <string name="notif_channel">ReX 連線</string>
+    <string name="notif_channel">夜櫻 連線</string>
     <string name="notif_connecting">連線中…</string>
     <string name="notif_waiting">等待車輛回應…</string>
     <string name="notif_reconnecting">重新連線中…</string>
@@ -312,7 +312,7 @@
     <string name="map_log_row">%1$s  MAP %2$d → %3$d · %4$s · %5$d rpm · %6$d km/h</string>
     <string name="map_log_title">油圖（目前 MAP %1$s）</string>
     <string name="map_pick_title">切換油圖</string>
-    <string name="notif_alert_channel">ReX 提醒</string>
+    <string name="notif_alert_channel">夜櫻 提醒</string>
     <string name="pick_field_title">這一格要顯示什麼</string>
     <string name="pick_row_title">懸浮窗第 %1$d 列</string>
     <string name="ride_max">最高</string>
@@ -360,7 +360,7 @@
     <string name="trend_title">引擎健檢趨勢（%1$d 趟）</string>
     <string name="wot">全油門</string>
     <string name="app_name">夜櫻</string>
-    <!-- 夜櫻 -->
+    <!--夜櫻-->
     <string name="tab_health">健檢</string>
     <string name="tab_settings">設定</string>
     <string name="yz_conn_title">連線</string>
@@ -394,7 +394,7 @@
     <string name="ov_allow">允許</string>
     <string name="ov_closed">懸浮小儀表已關閉，下次連線會再出現。</string>
     <string name="ov_first_hint">懸浮小儀表：拖到下方 ✕ 可以關閉，點兩下回到夜櫻。</string>
-    <string name="yz_about">夜櫻以開源的 ReX（作者 xeno-hf）為基礎，依 GPL-3.0 授權開源。平常只讀取資料；只有你在油圖視窗解鎖切換時，才會寫入車上電腦。</string>
+    <string name="yz_about">夜櫻以開源的 ReX（作者 xeno-hf，含即時調校）為基礎，依 GPL-3.0 授權開源。監控只讀資料；只有你在油圖視窗切換 MAP、在「調校」頁按「開始調校」、改調校密碼或做 QB 燒錄時，才會寫入車上電腦。調校寫入的功能來自 ReX，尚未經實車驗證：先備份，停車狀態下再調。</string>
     <string name="yz_source">原始碼：github.com/UTAMYLOVE/rex</string>
     <string name="yz_conn_log">連線紀錄</string>
     <string name="yz_conn_log_hint">連不上時，把這頁截圖給開發者看。</string>
@@ -460,7 +460,7 @@
     <string name="sync_tunepack_closed">電腦關閉了連線。如果一直這樣，請更新電腦上的 XenoBrex。</string>
     <string name="sync_tunepack_ok">調校包已更新。</string>
     <string name="tune_title">即時調校</string>
-    <string name="tune_intro">開始時 ReX 會整份讀回 ECU 並存一份備份，隨時可以一鍵寫回。</string>
+    <string name="tune_intro">開始時夜櫻會整份讀回 ECU 並存一份備份，隨時可以一鍵寫回。</string>
     <string name="tune_opening">正在確認 ECU 型號與版本…</string>
     <string name="tune_reading">正在讀回 ECU：%1$d / %2$d 張表</string>
     <string name="tune_no_pack">這台 ECU（%1$s，Table ID %2$s）還沒有調校包。在電腦上開 XenoBrex，然後在這裡按「立即同步」；會拿到最後連過的那台 ECU 的調校包。或在下方匯入 XTune 安裝檔，手機就能自己做調校包。</string>
@@ -532,7 +532,7 @@
     <string name="tune_stock_err_incomplete">開始調校時有 %1$d 張表讀不到；還原原廠調校需要完整的備份。</string>
     <string name="tune_stock_err_no_stock">這份調校包是用 XTune 版型做的，不是官方原廠檔，沒有原廠值。</string>
     <string name="xt_title">XTune 安裝檔</string>
-    <string name="xt_hint">匯入你自己的 XTune 安裝檔（Android 手機版的 .xapk／.apks）。ReX 從裡面讀金鑰與定義檔，之後不用跟 XenoBrex 同步，手機自己就能做調校包：拿得到跟 ECU 同一版的官方原廠檔就用它（要連網），否則用 XTune 版型加上 ECU 讀到的 IO 設定。不會執行安裝檔裡的任何程式，金鑰只存在這支手機上。</string>
+    <string name="xt_hint">匯入你自己的 XTune 安裝檔（Android 手機版的 .xapk／.apks）。夜櫻從裡面讀金鑰與定義檔，之後不用跟 XenoBrex 同步，手機自己就能做調校包：拿得到跟 ECU 同一版的官方原廠檔就用它（要連網），否則用 XTune 版型加上 ECU 讀到的 IO 設定。不會執行安裝檔裡的任何程式，金鑰只存在這支手機上。</string>
     <string name="xt_status">已匯入：%1$d 個定義檔（%2$s）。</string>
     <string name="xt_none">還沒匯入。</string>
     <string name="xt_import">匯入 XTune 安裝檔…</string>
@@ -553,7 +553,7 @@
     <string name="qb_offer">車種：%1$s\n韌體：%2$s\n原廠調校：%3$s（C%4$s → C%5$d）\n共 %6$d 步，約 %7$d 分鐘。\n完成前不要關電門或斷線。未經實車實測，使用者自行承擔風險。</string>
     <string name="qb_go">開始燒錄</string>
     <string name="qb_cancel">取消</string>
-    <string name="qb_burning">燒錄中… %1$d / %2$d\n保持電門開著、手機連著，不要關掉 ReX。燒錄中 ReX 不會自己中斷連線（「斷開」鈕會先收起來；通知列的「停止」會等燒完才做）。</string>
+    <string name="qb_burning">燒錄中… %1$d / %2$d\n保持電門開著、手機連著，不要關掉夜櫻。燒錄中夜櫻不會自己中斷連線（「斷開」鈕會先收起來；通知列的「停止」會等燒完才做）。</string>
     <string name="qb_done">QB 完成，ECU 每一步都確認了，調校密碼已回到 888888。請關電門至少 10 秒，再重新連線。</string>
     <string name="qb_differs">開機後 ECU 跟原廠調校不同的表：%1$s。ECU 會照目前的 MAP 把騎乘按鈕的設定（起步控制等級等）套進這些表，這類表不同屬正常；列出其他表的話，請到即時調校查看。</string>
     <string name="qb_failed">QB 中斷：%1$s\nECU 可能要再燒一次才能開機。之後如果登入失敗，ECU 的調校密碼可能已經回到出廠的 888888：請在連線視窗把密碼欄清空再連線。</string>
@@ -570,12 +570,12 @@
     <string name="set_password_change">更改密碼</string>
     <string name="pw_new">新密碼（6 位數字）</string>
     <string name="pw_repeat">再輸入一次新密碼</string>
-    <string name="pw_notes">• 立即生效。ECU 在關電門時才會保存；重開後新密碼若不能用，舊密碼仍可用。\n• 請記下新密碼。ReX 沒有找回或重設密碼的功能：QB 燒錄會讓密碼回到 888888，但 ReX 的 QB 也要先登入才能做。\n• 未經實車實測，使用者自行承擔風險。</string>
+    <string name="pw_notes">• 立即生效。ECU 在關電門時才會保存；重開後新密碼若不能用，舊密碼仍可用。\n• 請記下新密碼。夜櫻沒有找回或重設密碼的功能：QB 燒錄會讓密碼回到 888888，但夜櫻的 QB 也要先登入才能做。\n• 未經實車實測，使用者自行承擔風險。</string>
     <string name="pw_mismatch">兩次輸入不同。</string>
-    <string name="pw_done">已更改。之後 ReX 會用新密碼連線。</string>
+    <string name="pw_done">已更改。之後夜櫻會用新密碼連線。</string>
     <string name="pw_failed">沒有更改：%s</string>
     <string name="qb_err_changed">準備好之後連線換過了（斷過線或換了 ECU）。請重新「下載並檢查」。</string>
-    <string name="qb_err_background">手機現在不能讓 ReX 在背景繼續執行（iPhone／iPad：要允許 ReX 使用定位，而且連線之後要收到過一次新的定位（ReX 要在前景時連線）；Android：ReX 的前景服務要在執行）。鎖屏或切到別的 App 可能讓燒錄停在一半，所以沒有開始。請允許之後重新連線再試。</string>
-    <string name="pw_unknown">ECU 沒有回覆，不確定有沒有改成功。ReX 仍存著舊密碼，並會中斷這條連線、重新連線（用舊密碼登入）。重連後登入被拒絕的話，可能是 ECU 已經改了：請在連線視窗的密碼欄輸入你剛才設的新密碼再連線（ECU 沒有回應的登入失敗不算）。</string>
-    <string name="pw_done_unsaved">ECU 已更改，但新密碼沒能存進這支手機（這次連線照常可用；ReX 關掉之前也會記著它）。重新開啟 ReX 之後，請在連線視窗的密碼欄輸入新密碼。</string>
+    <string name="qb_err_background">手機現在不能讓夜櫻在背景繼續執行（iPhone／iPad：要允許夜櫻使用定位，而且連線之後要收到過一次新的定位（夜櫻要在前景時連線）；Android：夜櫻的前景服務要在執行）。鎖屏或切到別的 App 可能讓燒錄停在一半，所以沒有開始。請允許之後重新連線再試。</string>
+    <string name="pw_unknown">ECU 沒有回覆，不確定有沒有改成功。夜櫻仍存著舊密碼，並會中斷這條連線、重新連線（用舊密碼登入）。重連後登入被拒絕的話，可能是 ECU 已經改了：請在連線視窗的密碼欄輸入你剛才設的新密碼再連線（ECU 沒有回應的登入失敗不算）。</string>
+    <string name="pw_done_unsaved">ECU 已更改，但新密碼沒能存進這支手機（這次連線照常可用；夜櫻關掉之前也會記著它）。重新開啟夜櫻之後，請在連線視窗的密碼欄輸入新密碼。</string>
 </resources>
