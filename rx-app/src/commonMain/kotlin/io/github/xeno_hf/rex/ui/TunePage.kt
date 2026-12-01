@@ -232,7 +232,7 @@ private data class Sel(val r0: Int, val c0: Int, val r1: Int, val c1: Int) {
     val count get() = (bottom - top + 1) * (right - left + 1)
 }
 
-private fun langTag() = when (Strings.lang) { Strings.Lang.ZH_HANT -> "zh-TW"; Strings.Lang.ZH_HANS -> "zh-CN"; Strings.Lang.JA -> "ja-JP"; else -> "en-US" }
+internal fun langTag() = when (Strings.lang) { Strings.Lang.ZH_HANT -> "zh-TW"; Strings.Lang.ZH_HANS -> "zh-CN"; Strings.Lang.JA -> "ja-JP"; else -> "en-US" }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -342,6 +342,22 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
     var stockLoading by remember(work) { mutableStateOf(false) }
     // 第幾次要原廠還原。確認了還原備份／停止調校也加一：那之前開始準備、之後才準備好的結果不要了（使用者已經選了別的）
     var stockRound by remember(work) { mutableStateOf(0) }
+    // 夜櫻「寫入調校檔」：選檔 → 背景檢查、規劃（[Tuning.prepareFile]）→ 準備好放進 stock，跟原廠還原同一個確認框位置
+    val pickTuneFile = rememberFilePicker { name, bytes ->
+        stockLoading = true
+        val round = ++stockRound
+        scope.launch {
+            try {
+                val o = tuning.prepareFile(name, bytes)
+                if (round != stockRound) return@launch
+                if (o.differing == 0 && !o.learningActive) msg = Strings.get(R.string.tf_same, o.file)
+                else stock = o
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (round == stockRound) msg = Strings.get(R.string.tf_err, e.message ?: e::class.simpleName ?: "")
+            } finally { stockLoading = false }
+        }
+    }
     if (def == null) { Text(stringResource(R.string.tune_no_tables), modifier = Modifier.padding(16.dp)); return }
     val title = work.opened.labels.shortName(def.absId, lang) ?: def.name
     val writable = work.live.writable(def.absId)
@@ -486,6 +502,7 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
                     }
                 }
                 Tool(stringResource(R.string.tune_restore), true) { dialog = "restore" }
+                Tool(stringResource(R.string.tf_write), !stockLoading) { pickTuneFile() }
                 Tool(stringResource(R.string.tune_stock), !stockLoading) {
                     stockLoading = true
                     val round = ++stockRound
@@ -541,7 +558,21 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
             }) { dialog = null }
             "stop" -> Confirm(stringResource(R.string.tune_stop), stringResource(R.string.tune_stop_confirm), { dialog = null; stock = null; stockRound++; tuning.stop() }) { dialog = null }
         }
-        xb.calui.Modal.Stock -> stock?.let { o ->
+        xb.calui.Modal.Stock -> stock?.takeIf { it.fromFile }?.let { o ->
+            TuneFileConfirm(o, work, lang, onGo = {
+                stock = null; scope.launch {
+                    val r = try { tuning.applyFile(o) } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        msg = Strings.get(R.string.tf_err, e.message ?: e::class.simpleName ?: ""); return@launch
+                    }
+                    msg = when {
+                        r == null -> Strings.get(R.string.tune_err_dropped)
+                        r.report.ok -> Strings.get(R.string.tf_done, r.report.restored.size, r.savedBefore?.name ?: (work.backup?.name ?: "—"))
+                        else -> Strings.get(R.string.tune_restore_failed, r.report.restored.size, r.report.failed.size, r.report.failed.entries.take(3).joinToString { "#${it.key} ${it.value}" })
+                    }
+                }
+            }) { stock = null }
+        } ?: stock?.let { o ->
             Confirm(stringResource(R.string.tune_stock), stringResource(R.string.tune_stock_confirm, o.file, o.md5 ?: "—", o.differing, work.backup?.name ?: "—"), {
                 stock = null; scope.launch {
                     // 確認之後 ECU 的值變了、沒確認、忙碌：什麼都沒寫，照例外的訊息說（變了的話請使用者重新按、重新確認）
@@ -692,6 +723,39 @@ private fun Confirm(title: String, text: String, onGo: () -> Unit, onClose: () -
         title = { Text(title) },
         text = { Text(text, fontSize = 13.sp, lineHeight = 19.sp) },
         confirmButton = { TextButton(onClick = onGo) { Text(stringResource(R.string.tune_ok)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.map_close)) } },
+    )
+}
+
+/**
+ * 「寫入調校檔」的確認框：檔名、雜湊、身分、要改幾張表（列出前幾張）、寫之前會先存一份目前的內容；
+ * 要勾「我確認這份檔案是給這台車的，而且引擎已熄火」才能按寫入。
+ */
+@Composable
+private fun TuneFileConfirm(o: Tuning.StockOffer, work: Tuning.Work, lang: String, onGo: () -> Unit, onClose: () -> Unit) {
+    val repo = LocalRepo.current
+    var sure by remember(o) { mutableStateOf(false) }
+    val names = remember(o) { o.plan.targets.keys.map { repo.tuning.tableName(work, it, lang) } }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.tf_write)) },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.tf_confirm, o.file, o.md5 ?: "—", o.identity, o.differing,
+                    work.backup?.name ?: "—"), fontSize = 13.sp, lineHeight = 19.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.tf_tables), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(names.take(40).joinToString("、") + (if (names.size > 40) " …（+${names.size - 40}）" else ""), fontSize = 12.sp, lineHeight = 17.sp, color = RxColors.muted)
+                if (o.plan.skipped.isNotEmpty()) Text(stringResource(R.string.tf_skipped, o.plan.skipped.size), fontSize = 12.sp, color = RxColors.muted, modifier = Modifier.padding(top = 6.dp))
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.tf_warning), fontSize = 12.sp, lineHeight = 17.sp, color = RxColors.warn)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).clickable { sure = !sure }) {
+                    Checkbox(sure, { sure = it })
+                    Text(stringResource(R.string.tf_sure), fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onGo, enabled = sure) { Text(stringResource(R.string.tf_go)) } },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.map_close)) } },
     )
 }

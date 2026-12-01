@@ -410,6 +410,10 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
         internal val work: Work, internal val plan: xb.link.StockRestore.Plan, internal val stock: Tune, val file: String, val md5: String?,
         /** 規劃時 ECU 開著學習（快取裡有學習開關不是 0）：學習改的油表隨時在變，「跟原廠一樣」不能只看這一刻，照樣交給還原確認。 */
         val learningActive: Boolean,
+        /** 夜櫻：這份不是官方原廠檔，是使用者選的調校檔（[prepareFile]）。[md5] 那時放的是檔案 SHA-256 的前 16 碼。 */
+        val fromFile: Boolean = false,
+        /** 檔案的身分（車種、Table_ID、V、C），給確認框顯示。 */
+        val identity: String = "",
     ) {
         val differing: Int get() = plan.differing
     }
@@ -477,6 +481,76 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
         repo.log("Tuning stock restore: ${report.restored.size} restored, ${report.failed.size} failed" +
             if (report.failed.isEmpty()) "" else ": " + report.failed.entries.take(6).joinToString { "${it.key} ${it.value}" })
         return report
+    }
+
+    /**
+     * 夜櫻「寫入調校檔」第一步：讀使用者選的調校檔（.asx／.amx…，加密的要先匯入 XTune 安裝檔才有金鑰），
+     * 檢查後算出跟 ECU 現值不同的表。不送任何東西到 ECU。保護：
+     * - 檔案太大、解不開、不是調校檔：不寫。
+     * - 身分（車種、Table_ID、V、C）跟這次調校的 ECU 不完全一樣：不寫（[xb.tune.TuneFileWrite.sameIdentity]）。
+     * - 開始調校時的備份不完整（有表讀不到）：不寫，因為寫壞了沒辦法完整還原。
+     * - 要寫的表有一張格子大小不對、數值超出範圍、定義檔沒有：整份不寫（[xb.tune.TuneFileWrite.unsafeTables]）。
+     * 規劃跟原廠還原同一套（[stockPlan]、[LiveTuning.confirmed]）：用確認過的 ECU 值算，學習開關、學習改的油表、儀表鈕的表一律交給還原確認。
+     */
+    suspend fun prepareFile(name: String?, bytes: ByteArray): StockOffer {
+        val w = work ?: error(Strings.get(R.string.tune_err_dropped))
+        if (bytes.size > xb.tune.TuneFileWrite.MAX_BYTES) error(Strings.get(R.string.tf_err_parse))
+        check(w.snapshot.complete) { Strings.get(R.string.tf_err_incomplete, w.unreadable.size) }
+        val tf = withContext(Dispatchers.Default) {
+            // .xbx（XenoBrex 專案）裡面包著調校檔
+            val raw = if (xb.container.XbxProject.isXbx(bytes)) runCatching { xb.container.XbxProject.read(bytes).tuneBytes }.getOrElse { error(Strings.get(R.string.tf_err_parse)) } else bytes
+            val plain = if (xb.container.TuneContainer.looksEncrypted(raw)) {
+                val c = repo.xtune.container() ?: error(Strings.get(R.string.tf_err_keys))
+                runCatching { c.decrypt(raw) }.getOrElse { error(Strings.get(R.string.tf_err_decrypt)) }
+            } else raw
+            runCatching { xb.tune.TuneFile.parse(plain.decodeToString().removePrefix("\uFEFF")) }.getOrElse { error(Strings.get(R.string.tf_err_parse)) }
+        }
+        val ecu = w.tune.file
+        if (!xb.tune.TuneFileWrite.sameIdentity(tf, ecu))
+            error(Strings.get(R.string.tf_err_mismatch, xb.tune.TuneFileWrite.identity(tf), xb.tune.TuneFileWrite.identity(ecu)))
+        val fileTune = Tune(w.tune.definitions, w.tune.scales, tf, w.tune.attachedDefinitions)
+        val planned = when (val c = w.live.confirmed(fresh(w)) {
+            stockPlan(w, fileTune) to learning(w).any { id -> w.live.ecuRows(id)?.any { r -> r.any { it != 0L } } == true }
+        }) {
+            is LiveTuning.Confirmed.Ok -> c.value
+            is LiveTuning.Confirmed.Unconfirmed -> error(Strings.get(R.string.tune_err_unconfirmed, c.ids.size, c.ids.take(5).joinToString { "#$it" }))
+            LiveTuning.Confirmed.Busy -> error(Strings.get(R.string.tune_stock_busy))
+        }
+        val bad = xb.tune.TuneFileWrite.unsafeTables(fileTune, planned.first.targets.keys)
+        if (bad.isNotEmpty()) error(Strings.get(R.string.tf_err_unsafe, bad.size, bad.take(6).joinToString("、") { tableName(w, it) }))
+        val hash = xb.crypto.XbCrypto.sha256(bytes).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }.take(16)
+        repo.log("Tuning: tune file ${name ?: "?"} ${xb.tune.TuneFileWrite.identity(tf)} sha256 $hash: ${planned.first.differing} tables differ, ${planned.first.skipped.size} skipped")
+        return StockOffer(w, planned.first, fileTune, name ?: "tune", hash, learningActive = planned.second, fromFile = true, identity = xb.tune.TuneFileWrite.identity(tf))
+    }
+
+    /** 表的顯示名稱（有中文短名用短名）。 */
+    fun tableName(w: Work, id: Int, lang: String = io.github.xeno_hf.rex.ui.langTag()): String =
+        w.opened.labels.shortName(id, lang) ?: w.tune.definition(id)?.name ?: "#$id"
+
+    /** [applyFile] 的結果：寫入的報告，與寫入前另存的 ECU 內容（沒有金鑰存不了時是 null）。 */
+    class FileResult(val report: LiveTuning.RestoreReport, val savedBefore: Path?)
+
+    /**
+     * 夜櫻「寫入調校檔」第二步（使用者確認之後）。保護：
+     * - 引擎要熄火：轉速超過 0 或車子在動就不寫。
+     * - 寫之前先把 ECU 現在的內容存成調校檔（有匯入 XTune 金鑰時）；存不了就不寫。開始調校時的備份也還在，可以「還原」。
+     * - 寫入、讀回、學習先關後恢復、確認之後計畫變了就不寫：跟還原原廠同一條路（[applyStock]）。
+     */
+    suspend fun applyFile(offer: StockOffer): FileResult? {
+        val w = work ?: return null
+        if (offer.work !== w || !offer.fromFile) return null
+        val l = repo.live.value
+        val rpm = l?.v(io.github.xeno_hf.rex.ui.Ch.RPM) ?: 0.0
+        val speed = l?.v(io.github.xeno_hf.rex.ui.Ch.SPEED) ?: 0.0
+        if (rpm > 0.5 || speed > 0.5) error(Strings.get(R.string.tf_err_engine))
+        val saved = if (repo.xtune.container() != null) {
+            try { saveTuneFile() } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                error(Strings.get(R.string.tf_err_backup, e.message ?: e::class.simpleName ?: ""))
+            }
+        } else null
+        val report = applyStock(offer) ?: return null
+        return FileResult(report, saved)
     }
 
     /**

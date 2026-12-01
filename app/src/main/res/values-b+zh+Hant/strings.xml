@@ -578,4 +578,22 @@
     <string name="qb_err_background">手機現在不能讓夜櫻在背景繼續執行（iPhone／iPad：要允許夜櫻使用定位，而且連線之後要收到過一次新的定位（夜櫻要在前景時連線）；Android：夜櫻的前景服務要在執行）。鎖屏或切到別的 App 可能讓燒錄停在一半，所以沒有開始。請允許之後重新連線再試。</string>
     <string name="pw_unknown">ECU 沒有回覆，不確定有沒有改成功。夜櫻仍存著舊密碼，並會中斷這條連線、重新連線（用舊密碼登入）。重連後登入被拒絕的話，可能是 ECU 已經改了：請在連線視窗的密碼欄輸入你剛才設的新密碼再連線（ECU 沒有回應的登入失敗不算）。</string>
     <string name="pw_done_unsaved">ECU 已更改，但新密碼沒能存進這支手機（這次連線照常可用；夜櫻關掉之前也會記著它）。重新開啟夜櫻之後，請在連線視窗的密碼欄輸入新密碼。</string>
+    <string name="tf_write">寫入調校檔</string>
+    <string name="tf_same">%1$s 跟 ECU 上的內容一樣，不用寫。</string>
+    <string name="tf_err">調校檔沒有寫入：%1$s</string>
+    <string name="tf_err_parse">這不是調校檔（.asx／.amx／.xbx），或檔案損壞。</string>
+    <string name="tf_err_keys">這個檔案有加密。先在調校分頁匯入 XTune 安裝檔，要用它的金鑰才打得開。</string>
+    <string name="tf_err_decrypt">解不開這個檔案。可能不是調校檔，或是用別的金鑰做的。</string>
+    <string name="tf_err_mismatch">檔案是 %1$s，但這台 ECU 是 %2$s。不同車種或版本，同一個表號可能是別的東西，所以不寫。</string>
+    <string name="tf_err_incomplete">開始調校時有 %1$d 張表讀不到，備份不完整。要整份寫入之前，請結束調校再重新開始。</string>
+    <string name="tf_err_unsafe">檔案裡有 %1$d 張表數值超出範圍或格子大小不對（%2$s），整份不寫。</string>
+    <string name="tf_err_engine">引擎在轉或車子在動。請熄火（電門開著）再試。</string>
+    <string name="tf_err_backup">寫之前沒能先把 ECU 目前的內容存起來（%1$s），所以沒有寫。</string>
+    <string name="tf_done">已寫入 %1$d 張表，每張都讀回確認了。寫入前的內容存在 %2$s。</string>
+    <string name="tf_confirm">檔案：%1$s\nSHA-256：%2$s…\n車種與版本：%3$s（跟這台 ECU 相同）\n會改到的表：%4$d 張\n\n寫之前會先把 ECU 目前的內容存成調校檔；開始調校時的備份（%5$s）也還在，可以用「還原」寫回。寫的時候會先關掉自動學習，寫完恢復原狀。</string>
+    <string name="tf_tables">會改到的表</string>
+    <string name="tf_skipped">有 %1$d 張表檔案裡沒有、或跟這台 ECU 的大小不同，保持原樣不動。</string>
+    <string name="tf_warning">寫入會直接改變引擎的運作。只寫你確定是給這台車、這顆引擎的檔案。寫完之前保持電門開著、手機連著。這個功能尚未經實車驗證。</string>
+    <string name="tf_sure">我確認這份檔案是給這台車的，而且引擎已熄火</string>
+    <string name="tf_go">寫入</string>
 </resources>

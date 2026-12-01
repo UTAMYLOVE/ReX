@@ -594,4 +594,22 @@
     <string name="qb_err_background">the phone cannot keep Yozakura running in the background right now (iPhone/iPad: allow Yozakura to use Location, and Yozakura must have received a fresh location fix since connecting (connect while Yozakura is in the foreground); Android: the Yozakura foreground service must be running). Locking the screen or switching apps could stop the flash halfway, so it was not started. Allow it, reconnect and try again.</string>
     <string name="pw_unknown">The ECU did not answer, so it is not known whether the password changed. Yozakura still has the old password stored and now drops this connection and reconnects (logging in with the old password). If that login is rejected, the ECU may have changed it: enter the new password you just set in the password field of the connect dialog and connect again (a login the ECU does not answer does not count).</string>
     <string name="pw_done_unsaved">The ECU password was changed, but the new password could not be stored on this phone (this connection keeps working, and Yozakura remembers it until it is closed). After you open Yozakura again, enter the new password in the password field of the connect dialog.</string>
+    <string name="tf_write">Write tune file</string>
+    <string name="tf_same">%1$s is the same as what is on the ECU. Nothing to write.</string>
+    <string name="tf_err">Tune file not written: %1$s</string>
+    <string name="tf_err_parse">this is not a tune file (.asx / .amx / .xbx), or it is damaged.</string>
+    <string name="tf_err_keys">the file is encrypted. Import your XTune installer on the Tune tab first; its keys are needed to open it.</string>
+    <string name="tf_err_decrypt">cannot decrypt the file. It may not be a tune file, or it was made with different keys.</string>
+    <string name="tf_err_mismatch">the file is for %1$s but this ECU is %2$s. A tune for another model or version can put different things at the same table numbers, so it is not written.</string>
+    <string name="tf_err_incomplete">%1$d tables could not be read when tuning started, so the backup is incomplete. Stop tuning and start again before writing a whole file.</string>
+    <string name="tf_err_unsafe">%1$d tables in the file have values outside their range or the wrong size (%2$s). The whole file is not written.</string>
+    <string name="tf_err_engine">the engine is running or the bike is moving. Switch the engine off (ignition on) and try again.</string>
+    <string name="tf_err_backup">could not save the current ECU contents first (%1$s), so nothing was written.</string>
+    <string name="tf_done">Wrote %1$d tables and read each one back. The contents before writing are in %2$s.</string>
+    <string name="tf_confirm">File: %1$s\nSHA-256: %2$s…\nFor: %3$s (same as this ECU)\nTables that will change: %4$d\n\nBefore writing, the ECU contents are saved as a tune file. The backup from when tuning started (%5$s) also stays, and Restore can put it back. Learning features are switched off while writing and set back afterwards.</string>
+    <string name="tf_tables">Tables that will change</string>
+    <string name="tf_skipped">%1$d tables are not in the file or have a different size on this ECU; they are left as they are.</string>
+    <string name="tf_warning">Writing changes how the engine runs. Only write a file you know is meant for this bike and this engine build. Keep the ignition on and the phone connected until it finishes. This has not been tested on a real bike.</string>
+    <string name="tf_sure">This file is for this bike, and the engine is off</string>
+    <string name="tf_go">Write</string>
 </resources>
