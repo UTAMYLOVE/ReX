@@ -42,6 +42,43 @@ actual fun rememberFilePicker(onPicked: (name: String?, bytes: ByteArray) -> Uni
     }
 }
 
+private class CopyPickerDelegate(val dest: kotlinx.io.files.Path, val onPicked: (String?) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
+    @OptIn(ExperimentalForeignApi::class)
+    override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
+        val url = didPickDocumentsAtURLs.firstOrNull() as? NSURL ?: return
+        io.github.xeno_hf.rex.RexIos.repo.scope.launch {
+            val access = url.startAccessingSecurityScopedResource()
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val fm = platform.Foundation.NSFileManager.defaultManager
+                    val target = dest.toString()
+                    fm.removeItemAtPath(target, null)
+                    dest.parent?.let { kotlinx.io.files.SystemFileSystem.createDirectories(it) }
+                    val src = url.path ?: error("Cannot read file")
+                    check(fm.copyItemAtPath(src, target, null)) { "Cannot copy file" }
+                }
+                onPicked(url.lastPathComponent)
+            } catch (e: Exception) { Toasts.show(e.message ?: "Import failed") }
+            finally { if (access) url.stopAccessingSecurityScopedResource() }
+        }
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun rememberFileCopyPicker(dest: kotlinx.io.files.Path, onPicked: (name: String?) -> Unit): () -> Unit {
+    val delegate = remember(dest) { CopyPickerDelegate(dest, onPicked) }
+    return {
+        val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeData), asCopy = true)
+        picker.delegate = delegate
+        topViewController()?.presentViewController(picker, animated = true, completion = null)
+    }
+}
+
+// iOS 的區網權限由系統在第一次連線時自己問（Info.plist 的 NSLocalNetworkUsageDescription），App 這邊不用做什麼。
+@Composable
+actual fun rememberLocalNetworkAccess(): LocalNetworkAccess = remember { LocalNetworkAccess(granted = true, request = {}) }
+
 @Composable
 actual fun rememberLocationPermission(onResult: () -> Unit): () -> Unit {
     val gps = LocalRepo.current.platform.gps as? IosGps

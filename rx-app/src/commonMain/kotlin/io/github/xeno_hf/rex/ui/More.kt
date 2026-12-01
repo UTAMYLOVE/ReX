@@ -1,6 +1,7 @@
 package io.github.xeno_hf.rex.ui
 
 import io.github.xeno_hf.rex.res.R
+import io.github.xeno_hf.rex.Repo
 import rx.protocol.hex
 
 import androidx.compose.foundation.layout.Column
@@ -235,16 +236,8 @@ private fun SettingsPane() {
                 FilterChip(selected = idle == m, onClick = { idle = m; repo.idleStopMinutes = m }, label = { Text(l) }, modifier = Modifier.padding(end = 6.dp))
             }
         }
-        if (repo.platform.supportsUplink) {
-            SectionTitle(stringResource(R.string.set_sync))
-            var link by remember { mutableStateOf(repo.uplinkEnabled) }
-            var addr by remember { mutableStateOf(repo.uplinkAddr) }
-            SwitchRow(stringResource(R.string.set_sync_enable), link) { link = it; repo.uplinkEnabled = it }
-            if (link) OutlinedTextField(
-                addr, { addr = it; repo.uplinkAddr = it }, label = { Text(stringResource(R.string.set_sync_addr)) },
-                singleLine = true, modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        if (repo.platform.supportsUplink) SyncSettings()
+        PasswordSettings()
         SectionTitle(stringResource(R.string.set_vehicle))
         val builtin by repo.builtinKey.collectAsState()
         val importErr by repo.registryError.collectAsState()
@@ -270,4 +263,158 @@ private fun SettingsPane() {
         Text(stringResource(R.string.set_about_readonly), color = RxColors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
     }
+}
+
+/**
+ * ECU 調校密碼：連上並登入後才能改。仍是出廠預設時提醒；改之前在對話框講清楚保存時機、忘記的後果與風險。
+ */
+@Composable
+private fun PasswordSettings() {
+    val repo = LocalRepo.current
+    val loggedIn by repo.ecuLoggedIn.collectAsState()
+    val isDefault by repo.ecuPasswordIsDefault.collectAsState()
+    val target by repo.target.collectAsState()
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    // 開確認框那一刻的連線：按確認時還要是這一條（中間斷過線、換了 ECU 就不送）
+    var ticket by remember { mutableStateOf<io.github.xeno_hf.rex.Repo.PasswordTicket?>(null) }
+    val outcome by repo.passwordOutcome.collectAsState()
+    SectionTitle(stringResource(R.string.set_password))
+    val usable = loggedIn && target is io.github.xeno_hf.rex.Target.Ecu
+    if (!usable) Text(stringResource(R.string.set_password_offline), color = RxColors.muted, fontSize = 13.sp)
+    else {
+        Text(stringResource(if (isDefault) R.string.set_password_default else R.string.set_password_custom),
+            color = if (isDefault) RxColors.warn else RxColors.muted, fontSize = 13.sp)
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(onClick = { repo.passwordOutcome.value = null; ticket = repo.passwordTicket(); open = true }) { Text(stringResource(R.string.set_password_change)) }
+    }
+    when (val o = outcome) {
+        null -> Unit
+        is io.github.xeno_hf.rex.Repo.PasswordOutcome.Changed ->
+            if (o.saved) Text(stringResource(R.string.pw_done), color = RxColors.accent, fontSize = 12.sp)
+            else Text(stringResource(R.string.pw_done_unsaved), color = RxColors.danger, fontSize = 12.sp)
+        is io.github.xeno_hf.rex.Repo.PasswordOutcome.NotChanged -> Text(stringResource(R.string.pw_failed).replace("%s", o.reason), color = RxColors.danger, fontSize = 12.sp)
+        is io.github.xeno_hf.rex.Repo.PasswordOutcome.Unknown -> Text(stringResource(R.string.pw_unknown), color = RxColors.danger, fontSize = 12.sp)
+    }
+    if (open) {
+        var a by remember { mutableStateOf("") }
+        var b by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        val digits = Regex("[0-9]{6}")
+        val problem = when {
+            !digits.matches(a) || !digits.matches(b) -> null
+            a != b -> stringResource(R.string.pw_mismatch)
+            else -> null
+        }
+        val ready = digits.matches(a) && a == b && !busy
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!busy) open = false },
+            title = { Text(stringResource(R.string.set_password_change)) },
+            text = {
+                Column {
+                    val kb = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
+                    val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                    OutlinedTextField(a, { a = it.filter(Char::isDigit).take(6) }, label = { Text(stringResource(R.string.pw_new)) },
+                        singleLine = true, keyboardOptions = kb, visualTransformation = hide, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(b, { b = it.filter(Char::isDigit).take(6) }, label = { Text(stringResource(R.string.pw_repeat)) },
+                        singleLine = true, keyboardOptions = kb, visualTransformation = hide, modifier = Modifier.fillMaxWidth())
+                    problem?.let { Text(it, color = RxColors.danger, fontSize = 12.sp) }
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.pw_notes), color = RxColors.muted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = ready, onClick = {
+                    busy = true
+                    val new = a.toInt()
+                    // 結果由 Repo 記著、上面顯示（[io.github.xeno_hf.rex.Repo.passwordOutcome]）；送出後離開這一頁也照樣做完
+                    scope.launch {
+                        try { repo.changeEcuPassword(new, ticket) } finally { busy = false; open = false }
+                    }
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(enabled = !busy, onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** 「同步到電腦」：跟 XenoBrex 配對、連線時送即時資料、同步錄製與油圖定義。 */
+@Composable
+private fun SyncSettings() {
+    val repo = LocalRepo.current
+    val scope = rememberCoroutineScope()
+    SectionTitle(stringResource(R.string.set_sync))
+    // 沒有區網權限時，配對和同步改成要權限，不去開 socket
+    val lan = rememberLocalNetworkAccess()
+    LocalNetworkNotice(lan)
+    var addr by remember { mutableStateOf(repo.uplinkAddr) }
+    OutlinedTextField(
+        addr, { addr = it; repo.uplinkAddr = it }, label = { Text(stringResource(R.string.set_sync_addr)) },
+        singleLine = true, modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(6.dp))
+    val pc by repo.syncComputer.collectAsState()
+    var pairErr by remember { mutableStateOf<String?>(null) }
+    var pairing by remember { mutableStateOf(false) }
+    val computer = pc
+    if (computer == null) {
+        Text(stringResource(R.string.sync_unpaired), color = RxColors.muted, fontSize = 12.sp)
+        var code by remember { mutableStateOf("") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 電腦顯示 XXXX-XXXX-XXXX-XXXX：連字號、空白可打可不打，也可以整段貼上
+            OutlinedTextField(code, { code = it.uppercase().take(rx.session.SyncCode.LENGTH + 8) }, label = { Text(stringResource(R.string.sync_code)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedButton(enabled = !pairing && rx.session.SyncCode.complete(code), onClick = {
+                if (!lan.granted) { lan.request(); return@OutlinedButton }
+                scope.launch { pairing = true; pairErr = repo.pairWithComputer(rx.session.SyncCode.normalize(code)); pairing = false; if (pairErr == null) code = "" }
+            }) { Text(stringResource(if (pairing) R.string.sync_pairing else R.string.sync_pair)) }
+        }
+        pairErr?.let { Text(syncReason(it), color = RxColors.danger, fontSize = 12.sp) }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.sync_paired, computer.name), color = RxColors.accent, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = { repo.unpairComputer() }) { Text(stringResource(R.string.sync_unpair)) }
+        }
+    }
+    var link by remember { mutableStateOf(repo.uplinkEnabled) }
+    SwitchRow(stringResource(R.string.set_sync_enable), link) { link = it; repo.uplinkEnabled = it }
+    if (computer != null) {
+        val st by repo.syncStatus.collectAsState()
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = st !is Repo.SyncStatus.Running, onClick = { if (lan.granted) repo.syncNow() else lan.request() }) { Text(stringResource(R.string.sync_now)) }
+            Text(
+                when (val x = st) {
+                    is Repo.SyncStatus.Running -> stringResource(R.string.sync_running, x.done, x.total)
+                    is Repo.SyncStatus.Done -> stringResource(R.string.sync_done, x.outcome.uploaded.size, x.outcome.alreadyThere) +
+                        (if (x.outcome.failed.isNotEmpty()) "  " + stringResource(R.string.sync_failed_n, x.outcome.failed.size) else "") +
+                        (if (x.defsSaved) "  " + stringResource(R.string.sync_defs_ok) else x.outcome.defsError?.let { "  " + stringResource(R.string.sync_defs_none, it) } ?: "") +
+                        (if (x.tunePackSaved) "  " + stringResource(R.string.sync_tunepack_ok) else x.outcome.tunePackError?.let { "  " + stringResource(R.string.sync_tunepack_none, tunePackReason(it, x.outcome.tunePackErrorLocal)) } ?: "")
+                    is Repo.SyncStatus.Failed -> syncReason(x.reason)
+                    else -> stringResource(R.string.sync_hint)
+                },
+                color = if (st is Repo.SyncStatus.Failed) RxColors.danger else RxColors.muted, fontSize = 12.sp, modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** 調校包要不到的原因：本機判斷的（[local]）換成說明，XB 送來的照原文。 */
+@Composable
+internal fun tunePackReason(reason: String, local: Boolean): String = if (!local) reason else when (reason) {
+    "connection-lost" -> stringResource(R.string.sync_err_lost)
+    "closed-on-tune-pack" -> stringResource(R.string.sync_tunepack_closed)
+    else -> reason
+}
+
+@Composable
+internal fun syncReason(reason: String): String = when (reason) {
+    "no-pairing" -> stringResource(R.string.sync_err_no_pairing)
+    "bad-code" -> stringResource(R.string.sync_err_bad_code)
+    "unknown-device", "auth" -> stringResource(R.string.sync_err_forgotten)
+    "different-computer" -> stringResource(R.string.sync_err_other_pc)
+    "unreachable" -> stringResource(R.string.sync_err_unreachable)
+    "bad-reply" -> stringResource(R.string.sync_err_bad_reply)
+    "connection-lost" -> stringResource(R.string.sync_err_lost)
+    "no-lan" -> stringResource(R.string.lan_needed)
+    else -> stringResource(R.string.sync_err_other, reason)
 }

@@ -2,21 +2,21 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    kotlin("android")
     kotlin("plugin.compose")
 }
 
 android {
     namespace = "io.github.xeno_hf.rex"
-    compileSdk = 35
+    // Jetpack Compose 1.13（compose-bom 2026.11.01）要求 37.1 以上的小版號
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         // UTAMYLOVE 分支：套件名稱和原版不同，可以和官方 ReX 同時安裝
         applicationId = "io.github.utamylove.rex"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 29
-        versionName = "0.7.0-yozakura.9"
+        targetSdk = 37
+        versionCode = 30
+        versionName = "0.8.0-yozakura.1"
     }
 
     // 正式簽章：只從本機 ~/.config/rx/release.properties 讀，不入庫；沒有就用 debug 簽
@@ -59,7 +59,6 @@ android {
     packaging {
         resources.excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/*.kotlin_module", "META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/LICENSE*", "META-INF/NOTICE*")
     }
-
 }
 
 kotlin {
@@ -70,17 +69,17 @@ kotlin {
 dependencies {
     implementation(project(":rx-app"))
 
-    val composeBom = platform("androidx.compose:compose-bom:2025.05.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // AI 解讀：Anthropic 官方 Java SDK
     implementation("com.anthropic:anthropic-java:3.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")

@@ -175,7 +175,7 @@ private class PreviewPlatform(dir: File) : Platform {
         override fun getBoolean(key: String, def: Boolean) = m[key] as? Boolean ?: def
         override fun putBoolean(key: String, value: Boolean) { m[key] = value }
     }
-    override val secrets = object : SecretStore { override fun get(slot: String): String? = null; override fun put(value: String?, slot: String) {} }
+    override val secrets = object : SecretStore { override fun get(slot: String): String? = null; override fun put(value: String?, slot: String) = true }
     override val gps = object : PhoneGps {
         override val fix = MutableStateFlow<PhoneGps.Fix?>(null)
         override fun hasPermission() = false

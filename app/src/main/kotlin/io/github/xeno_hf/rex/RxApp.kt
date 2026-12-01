@@ -53,7 +53,8 @@ class RxService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            // 使用者按「結束」：一陣子內回到 App 也不自動連。服務等騎完的健檢／AI 做完才由 onSessionActive(false) 收掉
+            // 使用者按「結束」：一陣子內回到 App 也不自動連。服務不在這裡自己停：真的斷線的那條路（[Repo.disconnect] → [Platform.onSessionActive]）才停，
+            // 騎完的健檢／AI 做完才收；QB 燒錄中斷線不會做，服務就要留著
             if (repo().session == null) stopSelf() else repo().stopByUser()
             return START_NOT_STICKY
         }
@@ -67,6 +68,7 @@ class RxService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        running = true
         if (wake == null) {
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RX:session").apply {
                 setReferenceCounted(false); acquire(WAKE_HOLD_MS)
@@ -110,14 +112,13 @@ class RxService : Service() {
     /** 使用者從最近使用清單滑掉 App：沒開「關閉後繼續連線」就整個停掉。 */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val repo = repo()
-        if (!repo.runAfterClose) {
-            repo.disconnect()
-            stopSelf()
-        }
+        // 只要求斷線，服務由真的斷了線的那條路停（見 [onStartCommand]）：QB 燒錄中斷線不會做，服務留著把它燒完
+        if (!repo.runAfterClose) repo.disconnect()
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
+        running = false
         job?.cancel(); job = null
         wake?.takeIf { it.isHeld }?.release(); wake = null
         super.onDestroy()
@@ -128,6 +129,8 @@ class RxService : Service() {
         const val ACTION_STOP = "io.github.xeno_hf.rex.STOP"
         private const val WAKE_RENEW_MS = 30 * 60 * 1000L
         private const val WAKE_HOLD_MS = 2 * WAKE_RENEW_MS
+        /** 前景服務現在在跑（已經進前景、拿了喚醒鎖）：[AndroidPlatform.backgroundKeepAliveActive] 用。 */
+        @Volatile var running = false; private set
         fun start(ctx: Context) = ContextCompat.startForegroundService(ctx, Intent(ctx, RxService::class.java))
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, RxService::class.java))
     }

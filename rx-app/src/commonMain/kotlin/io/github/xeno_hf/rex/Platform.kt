@@ -43,6 +43,8 @@ interface Platform {
     val compactTabBar: Boolean get() = false
     /** 鎖螢幕後要靠定位權限才不會被系統暫停（iOS）：連線前就算沒開 GPS 也要先問。 */
     val backgroundNeedsLocation: Boolean get() = false
+    /** 能不能連區網（ECU、電腦同步）。Android 17 起要使用者給「附近的裝置」權限；iOS 由系統在第一次連線時自己問，這裡一律當作可以。 */
+    fun hasLocalNetwork(): Boolean = true
     /** 有沒有「同步到電腦」。 */
     val supportsUplink: Boolean get() = false
     fun xtuneInstalled(): Boolean = false
@@ -63,10 +65,29 @@ interface Platform {
 
     /** 連線開始／結束：Android 起停前景服務；iOS 維持背景定位讓 App 不被暫停。 */
     fun onSessionActive(active: Boolean)
+    /**
+     * [onSessionActive] 要的保活現在真的生效了嗎（Android：前景服務在跑；iOS：有定位權限、背景定位開著）。
+     * QB 開始前與第一幀送出前都問：沒生效的話，鎖屏或切到別的 App 可能讓 App 被暫停、燒錄停在一半。可能在 I/O 執行緒上叫。
+     */
+    fun backgroundKeepAliveActive(): Boolean = true
     fun keepScreenOn(on: Boolean)
 
-    /** 「同步到電腦」（JVM 才有實作）。 */
-    fun startUplink(host: String, port: Int, hello: () -> String): UplinkLink? = null
+    /** 「同步到電腦」（JVM 才有實作）。[computer] 不是 null＝跟 XB 配對過，走驗證＋加密的連線。 */
+    fun startUplink(host: String, port: Int, hello: () -> String, computer: SyncComputer? = null, me: SyncMe? = null): UplinkLink? = null
+
+    /** 用 XB 顯示的配對碼配對（阻塞在 IO 上；JVM 才有）。 */
+    suspend fun syncPair(host: String, port: Int, me: SyncMe, code: String): SyncComputer = error("not supported")
+
+    /**
+     * 跟 XB 同步一次：XB 還沒有的錄製用 [pack] 打包成 .xbl 傳上去（回 null＝這筆打包失敗），順便要油圖定義包。
+     * [progress]（已傳筆數、要傳的筆數）。
+     */
+    suspend fun syncNow(
+        host: String, port: Int, me: SyncMe, computer: SyncComputer,
+        rides: List<String>, pack: (String) -> Path?, defsRequest: Map<String, String>?,
+        tunePackRequest: Map<String, String>?,
+        progress: (Int, Int) -> Unit,
+    ): SyncOutcome = error("not supported")
 
     /** 分享檔案（Android 分享選單／iOS 分享面板）。 */
     fun share(path: Path, mime: String, title: String)
@@ -99,7 +120,8 @@ interface KeyValueStore {
 /** 密碼保管（Android Keystore／iOS Keychain）。 */
 interface SecretStore {
     fun get(slot: String = "pw"): String?
-    fun put(value: String?, slot: String = "pw")
+    /** 存（[value]＝null 或空字串是刪掉）。回傳有沒有存好：false＝沒存成，原本存的還在或已經不確定，呼叫端要告訴使用者。 */
+    fun put(value: String?, slot: String = "pw"): Boolean
 }
 
 /** 手機 GPS（XTune 同款：Phone_GPS_* 四個虛擬通道）。 */
@@ -127,3 +149,21 @@ interface PhoneGps {
         const val FRESH_NANOS = 3_000_000_000L
     }
 }
+
+/** 這支手機在同步裡的身分（id 第一次用時亂數產生）。 */
+class SyncMe(val id: String, val name: String)
+
+/** 配對過的電腦（XB）。[token] 是秘密，存在 [SecretStore]。 */
+class SyncComputer(val id: String, val name: String, val token: ByteArray)
+
+/** 一次同步的結果。 */
+class SyncOutcome(
+    val uploaded: List<String>, val alreadyThere: Int, val failed: Map<String, String>, val defs: String?, val defsError: String?,
+    /** 調校包（ZIP，即時調校用）；沒要或要不到是 null，原因在 [tunePackError]。 */
+    val tunePack: ByteArray? = null, val tunePackError: String? = null,
+    /** [tunePackError] 是本機判斷的代碼（connection-lost、closed-on-tune-pack），不是電腦送來的原文。 */
+    val tunePackErrorLocal: Boolean = false,
+)
+
+/** 同步失敗的原因：XB 拒絕（no-pairing、bad-code、unknown-device、auth、different-computer…），或本機判斷的 unreachable、bad-reply、connection-lost。原本的例外在 cause。 */
+class SyncRefusedException(val reason: String, cause: Throwable? = null) : Exception(reason, cause)

@@ -12,3 +12,9 @@ actual fun rememberLocationPermission(onResult: () -> Unit): () -> Unit = {}
 
 @Composable
 actual fun PlatformSystemBars(p: RxPalette) {}
+
+@Composable
+actual fun rememberFileCopyPicker(dest: kotlinx.io.files.Path, onPicked: (name: String?) -> Unit): () -> Unit = {}
+
+@Composable
+actual fun rememberLocalNetworkAccess(): LocalNetworkAccess = LocalNetworkAccess(granted = true, request = {})

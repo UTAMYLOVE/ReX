@@ -86,8 +86,8 @@ import io.github.xeno_hf.rex.Target
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
     Dash(R.string.tab_dash, Icons.Filled.Home),
-    Scope(R.string.tab_scope, Icons.Filled.DateRange),
-    Channels(R.string.tab_channels, Icons.AutoMirrored.Filled.List),
+    Monitor(R.string.tab_monitor, Icons.Filled.DateRange),
+    Map(R.string.tab_map, Icons.Filled.Place),
     Records(R.string.tab_records, Icons.Filled.Star),
     More(R.string.tab_more, Icons.Filled.Menu),
 }
@@ -134,6 +134,8 @@ private fun controlText(m: Repo.ControlMsg): String = when (m.outcome) {
     Repo.ControlMsg.Outcome.DEMO -> Strings.get(R.string.ctl_demo, m.label)
     Repo.ControlMsg.Outcome.UNVERIFIED -> Strings.get(R.string.ctl_unverified, m.label, m.detail ?: "")
     Repo.ControlMsg.Outcome.LOCKED -> Strings.get(R.string.ctl_locked, m.label)
+    Repo.ControlMsg.Outcome.CONFLICT_ON -> Strings.get(R.string.ctl_conflict_on, m.label, m.detail ?: "")
+    Repo.ControlMsg.Outcome.CONFLICT_UNKNOWN -> Strings.get(R.string.ctl_conflict_unknown, m.label, m.detail ?: "")
 }
 
 @Composable
@@ -158,8 +160,11 @@ fun RxRoot(startTab: String? = null) {
     val state by repo.state.collectAsState()
     val rec by repo.recording.collectAsState()
     val target by repo.target.collectAsState()
-    var tab by rememberSaveable { mutableStateOf(Tab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) } ?: Tab.Dash) }
-    var showConnect by remember { mutableStateOf(false) }
+    // 舊的頁籤名稱（scope、channels）現在是「監控」裡的分頁
+    var tab by rememberSaveable { mutableStateOf(Tab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) }
+        ?: Tab.Monitor.takeIf { startTab.equals("scope", true) || startTab.equals("channels", true) } ?: Tab.Dash) }
+    // 要權限時 Activity 可能被重建：對話框（和它的權限 launcher）要回到畫面上才收得到結果
+    var showConnect by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(target) { repo.platform.keepScreenOn(target != null && repo.keepScreenOn) }
 
@@ -174,25 +179,27 @@ fun RxRoot(startTab: String? = null) {
     val content: @Composable () -> Unit = {
         when (tab) {
             Tab.Dash -> DashboardScreen()
-            Tab.Scope -> ScopeScreen()
-            Tab.Channels -> ChannelsScreen()
+            Tab.Monitor -> MonitorScreen(startTab)
+            Tab.Map -> TuneScreen()
             Tab.Records -> RecordsScreen()
             Tab.More -> MoreScreen()
         }
-        if (target == null && tab != Tab.Records && tab != Tab.More) {
+        if (target == null && tab != Tab.Records && tab != Tab.More && tab != Tab.Map) {
             IdleHint(onConnect = { showConnect = true })
         }
     }
     val onRec = { if (rec == null) repo.startRecording() else repo.stopRecording() }
+    // QB 燒錄中不能中斷連線、不能錄（[io.github.xeno_hf.rex.Repo.qbBurning]）：鈕先收起來
+    val qbBurning by repo.qbBurning.collectAsState()
 
     if (isLandscape()) {
         // 橫向：左側窄導覽欄（狀態燈＋頁籤），錄製／連線放在內容頂列右側，儀表吃滿其餘空間
         val actions: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state == SessionState.Streaming && rec != null) { MarkButton { addMark(repo) }; Spacer(Modifier.width(8.dp)) }
-                if (state == SessionState.Streaming) RecButton(recording = rec != null, compact = true, onClick = onRec)
+                if (state == SessionState.Streaming && !qbBurning) RecButton(recording = rec != null, compact = true, onClick = onRec)
                 Spacer(Modifier.width(8.dp))
-                SmallPill(stringResource(if (target == null) R.string.connect else R.string.disconnect), if (target == null) RxColors.brandInk else RxColors.muted) {
+                if (!qbBurning) SmallPill(stringResource(if (target == null) R.string.connect else R.string.disconnect), if (target == null) RxColors.brandInk else RxColors.muted) {
                     if (target == null) showConnect = true else repo.disconnect()
                 }
             }
@@ -233,10 +240,10 @@ fun RxRoot(startTab: String? = null) {
                         },
                         actions = {
                             if (state == SessionState.Streaming && rec != null) { MarkButton { addMark(repo) }; Spacer(Modifier.width(8.dp)) }
-                            if (state == SessionState.Streaming) RecButton(recording = rec != null, onClick = onRec)
+                            if (state == SessionState.Streaming && !qbBurning) RecButton(recording = rec != null, onClick = onRec)
                             if (target == null) {
                                 Button(onClick = { showConnect = true }) { Text(stringResource(R.string.connect)) }
-                            } else {
+                            } else if (!qbBurning) {
                                 OutlinedButton(onClick = { repo.disconnect() }) { Text(stringResource(R.string.disconnect), color = RxColors.text) }
                             }
                             Spacer(Modifier.width(8.dp))
@@ -451,12 +458,22 @@ fun ImportScreen() {
     }
 }
 
+/** 沒有區網權限時的說明和「允許」按鈕（連線、同步畫面用）；有權限就不顯示。 */
+@Composable
+fun LocalNetworkNotice(lan: LocalNetworkAccess) {
+    if (lan.granted) return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.lan_needed), color = RxColors.warn, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = if (lan.needsSettings) lan.openSettings else lan.request) { Text(stringResource(if (lan.needsSettings) R.string.lan_settings else R.string.lan_allow)) }
+    }
+}
+
 @Composable
 private fun ConnectDialog(onDismiss: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(repo.host) }
-    var pw by remember { mutableStateOf(repo.secrets.get() ?: "") }
+    var pw by remember { mutableStateOf(repo.ecuPasswordForDialog()) }
     var preset by remember { mutableStateOf(repo.currentPreset().id) }
     var bind by remember { mutableStateOf(repo.bind) }
     var ssid by remember { mutableStateOf(repo.ecuSsid) }
@@ -469,7 +486,7 @@ private fun ConnectDialog(onDismiss: () -> Unit) {
     val custom by repo.customPresets.collectAsState()
     val reg = repo.registry.collectAsState().value
 
-    fun save() { repo.host = host.trim(); repo.secrets.put(pw.trim().ifEmpty { null }); repo.presetId = preset; repo.bind = bind; repo.ecuSsid = ssid; repo.ecuWifiPw = wpw }
+    fun save() { repo.host = host.trim(); repo.rememberEcuPassword(pw.trim().ifEmpty { null }); repo.presetId = preset; repo.bind = bind; repo.ecuSsid = ssid; repo.ecuWifiPw = wpw }
     val askGps = rememberLocationPermission {
         repo.connect(Target.Ecu(host.trim()))
         onDismiss()
@@ -479,6 +496,8 @@ private fun ConnectDialog(onDismiss: () -> Unit) {
         demoTarget?.let(repo::connect); demoTarget = null; demoPick = false; onDismiss()
     }
     fun needLocation() = (repo.gpsEnabled.value || repo.platform.backgroundNeedsLocation) && !repo.gps.hasPermission()
+    // 沒有區網權限時，找車和連線改成要權限，不去開 socket
+    val lan = rememberLocalNetworkAccess()
 
 
     AlertDialog(
@@ -487,10 +506,12 @@ private fun ConnectDialog(onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.connect)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                LocalNetworkNotice(lan)
                 OutlinedTextField(host, { host = it }, label = { Text(stringResource(R.string.conn_host)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(enabled = !scanning, onClick = {
+                        if (!lan.granted) { lan.request(); return@TextButton }
                         scanning = true; found = null
                         scope.launch {
                             val finder = repo.platform.ecuFinder()
@@ -526,7 +547,7 @@ private fun ConnectDialog(onDismiss: () -> Unit) {
                     }
                 }
                 TextButton(onClick = {
-                    editing = Presets.Preset("u" + rx.session.WallClock.nowMs(), Strings.get(R.string.preset_default_name, custom.size + 1), "", Presets.ALL_CHANNELS.absids)
+                    editing = Presets.Preset("u" + rx.session.WallClock.nowMs(), Strings.get(R.string.preset_default_name, custom.size + 1), "", repo.registry.value?.let { Presets.allAbsids(it) } ?: Presets.ALL_CHANNELS.absids)
                 }) { Text(stringResource(R.string.conn_new_group)) }
                 Text(stringResource(R.string.conn_fewer_faster), color = RxColors.muted, fontSize = 11.sp)
                 Spacer(Modifier.height(8.dp))
@@ -551,7 +572,9 @@ private fun ConnectDialog(onDismiss: () -> Unit) {
         confirmButton = {
             Button(onClick = {
                 save()
-                if (needLocation()) {
+                if (!lan.granted) {
+                    lan.request()
+                } else if (needLocation()) {
                     askGps()
                 } else { repo.connect(Target.Ecu(host.trim())); onDismiss() }
             }, enabled = host.isNotBlank()) { Text(stringResource(R.string.connect)) }
@@ -616,7 +639,8 @@ private fun PresetEditor(p: Presets.Preset, isNew: Boolean, onSave: (Presets.Pre
     val reg = repo.registry.collectAsState().value ?: return
     var name by remember { mutableStateOf(p.title) }
     var q by remember { mutableStateOf("") }
-    val pool = remember(reg) { Presets.ALL_CHANNELS.absids.distinct().mapNotNull { reg.values[it] }.filter { !it.isBitContainer }.sortedBy { it.label.lowercase() } }
+    val all = remember(reg) { Presets.allAbsids(reg) }
+    val pool = remember(reg) { all.distinct().mapNotNull { reg.values[it] }.filter { !it.isBitContainer }.sortedBy { it.label.lowercase() } }
     var sel by remember { mutableStateOf(p.absids.toSet().intersect(pool.map { it.absid }.toSet())) }
     val shown = pool.filter { q.isBlank() || it.label.contains(q, true) || it.name.contains(q, true) }
     AlertDialog(
@@ -647,7 +671,7 @@ private fun PresetEditor(p: Presets.Preset, isNew: Boolean, onSave: (Presets.Pre
         },
         confirmButton = {
             Button(enabled = sel.isNotEmpty() && name.isNotBlank(), onClick = {
-                onSave(p.copy(title = name.trim(), absids = Presets.ALL_CHANNELS.absids.filter { it in sel || reg.values[it]?.isBitContainer == true }))
+                onSave(p.copy(title = name.trim(), absids = all.filter { it in sel || reg.values[it]?.isBitContainer == true }))
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

@@ -35,7 +35,14 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSDate
+import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
+import platform.Foundation.timeIntervalSinceDate
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationState
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
@@ -47,7 +54,11 @@ import platform.Foundation.dataWithContentsOfFile
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
+import platform.Security.SecItemUpdate
+import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
+import platform.Security.kSecAttrAccessible
+import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
 import platform.Security.kSecClass
@@ -60,6 +71,7 @@ import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDevice
 import platform.UIKit.UIViewController
+import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
 import platform.posix.memcpy
 import rx.protocol.monotonicNanos
@@ -102,13 +114,23 @@ class IosPlatform : Platform {
 
     /** 連線期間持續定位：iOS 只有這樣才不會在鎖螢幕後把 App 暫停（Info.plist 宣告 UIBackgroundModes=location）。 */
     override fun onSessionActive(active: Boolean) { gps.keepAlive(active) }
+    override fun backgroundKeepAliveActive(): Boolean = gps.keepAliveActive
 
     override fun keepScreenOn(on: Boolean) { onMain { UIApplication.sharedApplication.idleTimerDisabled = on } }
 
     override fun share(path: Path, mime: String, title: String) = onMain {
         val url = NSURL.fileURLWithPath(path.toString())
         val vc = UIActivityViewController(activityItems = listOf(url), applicationActivities = null)
-        topViewController()?.presentViewController(vc, animated = true, completion = null)
+        val host = topViewController() ?: return@onMain
+        // iPad 上分享面板是 popover，一定要給錨點（不給會丟例外、App 當掉）：放在畫面正中、不畫箭頭。iPhone 上沒有 popover，這段不作用
+        vc.popoverPresentationController?.let { p ->
+            host.view.let { v ->
+                p.sourceView = v
+                p.sourceRect = v.bounds.useContents { platform.CoreGraphics.CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0) }
+            }
+            p.permittedArrowDirections = 0u
+        }
+        host.presentViewController(vc, animated = true, completion = null)
     }
 
     override fun unzipFirst(zip: ByteArray, nameFilter: (String) -> Boolean) = MiniUnzip.first(zip, nameFilter)
@@ -172,13 +194,24 @@ class KeychainStore : SecretStore {
         NSString.create(data, NSUTF8StringEncoding)?.toString()
     }
 
-    override fun put(value: String?, slot: String) {
-        SecItemDelete(base(slot))
-        if (value.isNullOrEmpty()) return
-        val data = NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding) ?: return
-        val q = base(slot)
-        CFDictionaryAddValue(q, kSecValueData, CFBridgingRetain(data))
-        SecItemAdd(q, null)
+    /**
+     * 先試著更新既有的項目，沒有才新增——舊的值留到新的寫成功為止（之前是先刪再加，加失敗就兩個都沒了）。每一步的結果都看。
+     * 可存取性設成「開機後解鎖過一次就能讀寫、只留在這支裝置」：鎖著螢幕時（背景連線中）也存得進去，也不會跟著備份搬到別支手機。
+     */
+    override fun put(value: String?, slot: String): Boolean {
+        if (value.isNullOrEmpty()) return SecItemDelete(base(slot)).let { it == errSecSuccess || it == errSecItemNotFound }
+        val data = NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding) ?: return false
+        val change = CFDictionaryCreateMutable(null, 2, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+        CFDictionaryAddValue(change, kSecValueData, CFBridgingRetain(data))
+        CFDictionaryAddValue(change, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+        var status = SecItemUpdate(base(slot), change)
+        if (status == errSecItemNotFound) {
+            val q = base(slot)
+            CFDictionaryAddValue(q, kSecValueData, CFBridgingRetain(data))
+            CFDictionaryAddValue(q, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+            status = SecItemAdd(q, null)
+        }
+        return status == errSecSuccess && get(slot) == value
     }
 }
 
@@ -188,10 +221,31 @@ class IosGps : PhoneGps {
     override val fix = MutableStateFlow<PhoneGps.Fix?>(null)
     private var wantFix = false
     private var wantAlive = false
+    /**
+     * 背景保活現在生效：連線中（[keepAlive]）、有定位權限，而且**這次要求定位之後真的收到過新的定位**（[confirmed]）。
+     * [CLLocationManager.startUpdatingLocation] 只是送出要求：App 不在前景時要求（按連線後馬上切走）會失敗，定位沒在跑、鎖屏就會被暫停。
+     * 別的執行緒會讀（QB 送第一幀前）。
+     */
+    @kotlin.concurrent.Volatile var keepAliveActive = false; private set
+    /** 已經向系統要求定位更新（還不代表在跑）。 */
+    private var requested = false
+    /** 這次要求的時間：不晚於它的定位是系統快取的舊位置，不算。 */
+    private var requestedAt: NSDate? = null
+    /** 這次要求之後收到過新的定位：定位服務真的在跑。 */
+    private var confirmed = false
+
+    private fun foreground() = UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateActive
     private var permissionCallback: (() -> Unit)? = null
 
     private val delegate = object : NSObject(), CLLocationManagerDelegateProtocol {
         override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
+            // 這次要求之後取得的有效位置才算定位在跑（系統可能先回一筆快取的舊位置）
+            val since = requestedAt
+            if (!confirmed && since != null && didUpdateLocations.filterIsInstance<CLLocation>().any { it.horizontalAccuracy >= 0.0 && it.timestamp.timeIntervalSinceDate(since) > 0.0 }) {
+                confirmed = true
+                // 確認了：換回省電的距離門檻（[apply]；已確認就不會重新要求）
+                apply()
+            }
             val l = didUpdateLocations.lastOrNull() as? CLLocation ?: return
             if (!wantFix) return
             l.coordinate.useContents {
@@ -199,10 +253,26 @@ class IosGps : PhoneGps {
             }
         }
 
+        override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
+            // 代碼 0（kCLErrorLocationUnknown）是暫時拿不到位置，定位服務還在跑；其他（被拒、在背景要求而沒開成…）當作沒在跑
+            if (didFailWithError.code == 0L) return
+            confirmed = false
+            keepAliveActive = false
+            // 重新來過：下一次 [apply]（回到前景、重新連線、開關 GPS）會重新要求、不設距離門檻，等一筆新的定位。
+            // 不在這裡馬上重來：持續失敗的話會變成「失敗→重來→失敗」的緊密迴圈
+            requested = false
+            requestedAt = null
+        }
+
         override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
             permissionCallback?.invoke(); permissionCallback = null
             apply()
         }
+    }
+
+    init {
+        // 回到前景：之前在背景要求而沒開成的，重新要求一次
+        NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) { _ -> apply() }
     }
 
     private val lm: CLLocationManager by lazy {
@@ -229,12 +299,25 @@ class IosGps : PhoneGps {
 
     /** 要精確 GPS 就開最高精度；只為了背景保活就用最省電的精度。 */
     private fun apply() {
-        if (!hasPermission() || (!wantFix && !wantAlive)) { lm.stopUpdatingLocation(); return }
+        if (!hasPermission() || (!wantFix && !wantAlive)) {
+            lm.stopUpdatingLocation()
+            requested = false; confirmed = false; requestedAt = null; keepAliveActive = false
+            return
+        }
         lm.desiredAccuracy = if (wantFix) kCLLocationAccuracyBest else kCLLocationAccuracyThreeKilometers
-        lm.distanceFilter = if (wantFix) -1.0 else 500.0
+        // 還沒確認在跑的時候不設距離門檻：人車都停著（QB 正是這種時候）也要等得到一筆新的定位，不然只會收到系統快取的舊位置、永遠確認不了。
+        // 確認之後，只為了保活就改回 500 公尺才回報一次
+        lm.distanceFilter = if (wantFix || !confirmed) -1.0 else 500.0
         lm.allowsBackgroundLocationUpdates = true
         lm.showsBackgroundLocationIndicator = true
+        // 還沒確認在跑、App 在前景：重新要求一次（先停再開才會有新的第一筆定位）。不在前景就不重來（要求也開不成），等回到前景再做
+        if (!confirmed && (!requested || foreground())) {
+            if (requested) lm.stopUpdatingLocation()
+            requestedAt = NSDate()
+            requested = true
+        }
         lm.startUpdatingLocation()
+        keepAliveActive = wantAlive && confirmed
     }
 
     override fun fresh(): PhoneGps.Fix? = fix.value?.takeIf { monotonicNanos() - it.elapsedNanos < PhoneGps.FRESH_NANOS }

@@ -158,12 +158,13 @@ class AndroidSecretStore(ctx: Context) : SecretStore {
         return g.generateKey()
     }
 
-    override fun put(value: String?, slot: String) {
-        if (value.isNullOrEmpty()) { prefs.edit().remove(slot).apply(); return }
+    // commit：寫進磁碟才回來、回傳有沒有寫成（apply 是之後才寫，失敗也不知道）。寫完再讀回來解一次確認
+    override fun put(value: String?, slot: String): Boolean = runCatching {
+        if (value.isNullOrEmpty()) return@runCatching prefs.edit().remove(slot).commit()
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val blob = c.iv + c.doFinal(value.toByteArray())
-        prefs.edit().putString(slot, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
-    }
+        prefs.edit().putString(slot, Base64.encodeToString(blob, Base64.NO_WRAP)).commit() && get(slot) == value
+    }.getOrDefault(false)
 
     override fun get(slot: String): String? = runCatching {
         val blob = Base64.decode(prefs.getString(slot, null) ?: return null, Base64.NO_WRAP)
@@ -184,6 +185,9 @@ class AndroidKv(ctx: Context) : KeyValueStore {
 }
 
 /** Android 平台：Context、前景服務、綁 WiFi／車上熱點、Keystore、分享。 */
+/** Android 17 的區網權限（屬於「附近的裝置」權限群組）。targetSdk 37 以上沒給就連不到區網。 */
+const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
 class AndroidPlatform(private val app: Context) : Platform {
     override val kv = AndroidKv(app)
     override val secrets = AndroidSecretStore(app)
@@ -197,6 +201,8 @@ class AndroidPlatform(private val app: Context) : Platform {
     override val supportsNetworkBinding = true
     override val supportsRunAfterClose = true
     override val supportsUplink = true
+    override fun hasLocalNetwork(): Boolean = android.os.Build.VERSION.SDK_INT < 37 ||
+        androidx.core.content.ContextCompat.checkSelfPermission(app, LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
     override val canDecryptControlFile get() = ControlFileImporter.canDecrypt
     override fun xtuneInstalled() = ControlFileImporter.xtuneInstalled(app)
     override suspend fun controlFileFromXTune() = ControlFileImporter.fromInstalledXTune(app)
@@ -217,6 +223,7 @@ class AndroidPlatform(private val app: Context) : Platform {
     }
 
     override fun onSessionActive(active: Boolean) { if (active) RxService.start(app) else RxService.stop(app) }
+    override fun backgroundKeepAliveActive(): Boolean = RxService.running
 
     // ---------------- 連線（綁 WiFi／車上熱點副連線） ----------------
     override val ecuAp = MutableStateFlow<String?>(null)
@@ -267,8 +274,29 @@ class AndroidPlatform(private val app: Context) : Platform {
         }, ecuApRoute = { Net.wifiNetwork(app)?.socketFactory ?: SocketFactory.getDefault() }, subnets = { Net.subnets(app) })
     }
 
-    override fun startUplink(host: String, port: Int, hello: () -> String): UplinkLink =
-        Uplink(host, port, hello, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO), nanoTime = ::elapsedNanos)
+    override fun startUplink(host: String, port: Int, hello: () -> String, computer: SyncComputer?, me: SyncMe?): UplinkLink =
+        Uplink(host, port, hello, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO), nanoTime = ::elapsedNanos,
+            secure = if (computer != null && me != null) syncClient(host, port, me).liveHandshake(computer.peer()) else null)
+
+    private fun syncClient(host: String, port: Int, me: SyncMe) = rx.session.sync.SyncClient(host, port, rx.session.sync.SyncWire.Identity(me.id, me.name))
+    private fun SyncComputer.peer() = rx.session.sync.SyncWire.Peer(id, name, token, 0)
+
+    override suspend fun syncPair(host: String, port: Int, me: SyncMe, code: String): SyncComputer = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val p = try { syncClient(host, port, me).pair(code) } catch (e: rx.session.sync.SyncWire.SyncRefused) { throw SyncRefusedException(e.reason, e.cause) }
+        SyncComputer(p.id, p.name, p.token)
+    }
+
+    override suspend fun syncNow(
+        host: String, port: Int, me: SyncMe, computer: SyncComputer,
+        rides: List<String>, pack: (String) -> Path?, defsRequest: Map<String, String>?,
+        tunePackRequest: Map<String, String>?,
+        progress: (Int, Int) -> Unit,
+    ): SyncOutcome = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val r = try {
+            syncClient(host, port, me).sync(computer.peer(), rides, { n -> pack(n)?.let { File(it.toString()) } }, defsRequest, tunePackRequest) { done, total, _ -> progress(done, total) }
+        } catch (e: rx.session.sync.SyncWire.SyncRefused) { throw SyncRefusedException(e.reason, e.cause) }
+        SyncOutcome(r.uploaded, r.alreadyThere, r.failed, r.defs?.toString(Charsets.UTF_8), r.defsError, r.tunePack, r.tunePackError, r.tunePackErrorLocal)
+    }
 
     override fun share(path: Path, mime: String, title: String) {
         val f = File(path.toString())

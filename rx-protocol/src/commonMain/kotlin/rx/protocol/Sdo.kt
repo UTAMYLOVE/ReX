@@ -1,16 +1,15 @@
 package rx.protocol
 
 /**
- * ECU 的 RPC 就是標準 CANopen SDO（CiA 301），2026-10-15 定案。
+ * ECU 的 RPC 就是標準 CANopen SDO（CiA 301）。
  *
- * 證據：
- * - XTune  命令位元組 = `c.b(v) << 5`，：1→1、2→2、3→5、4→6
- *   → 小寫 0x2X（expedited download）、小讀 0x40（initiate upload）、區塊讀 0xA4（block upload, CRC 位）、區塊寫 0xC6
- * - XTune （讀狀態機）：0xA4 → 等 init 回應（bit1＝帶長度）→ 送 0xA3 → 收 seq 片段（bit7＝末片）
- *   → 送 0xA2 ackseq 0x7F → 收 end（`(b>>2)&7`＝末片無效位元組、`b&3==1`）→ 送 0xA1
- * - 2026-09-20 實車：0x1008 區塊讀回 `c2 08 10 00 0a …`＝block upload init 回應（s=1、10 bytes）——當時誤記成「addr echo」；
+ * 命令位元組的高 3 位元是 SDO command specifier：
+ * 0x2X（expedited download）、0x40（initiate upload）、0xA4（block upload，含 CRC 位）、0xC6（block download）。
  *
- * 這裡只做讀（upload）。下載（寫）仍走 [Rpc.smallWrite] 並受寫入閘門管制。
+ * 讀取流程（block upload）：0xA4 → init 回應（bit1＝帶長度）→ 送 0xA3 → 收 seq 片段（bit7＝末片）
+ * → 送 0xA2 ackseq → 收 end（`(b>>2)&7`＝末片無效位元組、`b&3==1`）→ 送 0xA1。
+ *
+ * 這裡只做讀（upload）。下載（寫）仍走 [Rpc.smallWrite] 並受寫入閘門控制。
  */
 object Sdo {
     const val CCS_DOWNLOAD = 1
@@ -123,7 +122,13 @@ class SdoUpload(
     fun onReply(fr: Frame): Step {
         if (fr.canId != ((rpcId and 0x7F) or 0x580)) return Step.Wait
         if (s == S.DONE) return Step.Wait
-        Sdo.parseAbort(fr)?.let { s = S.DONE; return Step.Failed(it.toString(), it) }
+        Sdo.parseAbort(fr)?.let {
+            // 指名**別的**物件的 abort 不是這一筆的回覆（例如上一筆逾時的讀取遲到的回覆）：不理，繼續等自己的（同 [SdoDownload]）。
+            // 沒指名物件的（index／sub 都是 0）照收：實車對小讀的 abort 不帶物件位址（2026-09-20 的紀錄 `80 00 00 00 00 00 00 08`），
+            // 分不出是哪一筆的，當成這一筆失敗（保守的方向）。要靠「物件不存在」放行的地方，得自己再核對 abort 指名的就是那個物件
+            if ((it.index != index || it.sub != sub) && (it.index != 0 || it.sub != 0)) return Step.Wait
+            s = S.DONE; return Step.Failed(it.toString(), it)
+        }
         val b0 = fr.u8(0)
         return when (s) {
             S.INIT -> onInit(fr, b0)

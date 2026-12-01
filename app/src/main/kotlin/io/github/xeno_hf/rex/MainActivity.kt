@@ -16,7 +16,7 @@ import io.github.xeno_hf.rex.ui.YozakuraApp
 import io.github.xeno_hf.rex.ui.Strings
 
 class MainActivity : ComponentActivity() {
-    // 第一次開就一起問：通知（油圖被切換、健檢結果）＋定位（GPS 時速）。拒絕也能用，時速改用車上電腦的數值。
+    // 第一次開就一起問：通知（油圖被切換、健檢結果）＋定位（GPS 時速）＋區網（Android 17 起沒有就連不到 ECU 和電腦）。拒絕也能用，時速改用車上電腦的數值。
     private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         val loc = r[Manifest.permission.ACCESS_FINE_LOCATION] == true || r[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         repo().let { if (loc && it.gpsEnabled.value) it.setGpsEnabled(true) }
@@ -24,12 +24,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val perms = buildList {
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= 37) add(LOCAL_NETWORK_PERMISSION)
+            if (savedInstanceState == null && repo().gpsEnabled.value && !repo().gps.hasPermission()) { add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION) }
+        }
+        if (perms.isNotEmpty()) askPerms.launch(perms.toTypedArray())
         if (savedInstanceState == null) {
-            val perms = buildList {
-                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                if (repo().gpsEnabled.value && !repo().gps.hasPermission()) { add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION) }
-            }
-            if (perms.isNotEmpty()) askPerms.launch(perms.toTypedArray())
             handleShare(intent)
             handleOpen(intent)
         }

@@ -104,6 +104,8 @@ private fun yzControlText(m: Repo.ControlMsg): String = when (m.outcome) {
     Repo.ControlMsg.Outcome.DEMO -> Strings.get(R.string.ctl_demo, m.label)
     Repo.ControlMsg.Outcome.UNVERIFIED -> Strings.get(R.string.ctl_unverified, m.label, m.detail ?: "")
     Repo.ControlMsg.Outcome.LOCKED -> Strings.get(R.string.ctl_locked, m.label)
+    Repo.ControlMsg.Outcome.CONFLICT_ON -> Strings.get(R.string.ctl_conflict_on, m.label, m.detail ?: "")
+    Repo.ControlMsg.Outcome.CONFLICT_UNKNOWN -> Strings.get(R.string.ctl_conflict_unknown, m.label, m.detail ?: "")
 }
 
 @Composable
