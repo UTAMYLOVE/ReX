@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.utamylove.rex"
         minSdk = 29
         targetSdk = 37
-        versionCode = 31
-        versionName = "0.8.0-yozakura.2"
+        versionCode = 32
+        versionName = "0.8.0-yozakura.3"
     }
 
     // 正式簽章：只從本機 ~/.config/rx/release.properties 讀，不入庫；沒有就用 debug 簽

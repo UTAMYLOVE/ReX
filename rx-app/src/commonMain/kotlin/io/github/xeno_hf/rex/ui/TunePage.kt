@@ -735,6 +735,7 @@ private fun Confirm(title: String, text: String, onGo: () -> Unit, onClose: () -
 private fun TuneFileConfirm(o: Tuning.StockOffer, work: Tuning.Work, lang: String, onGo: () -> Unit, onClose: () -> Unit) {
     val repo = LocalRepo.current
     var sure by remember(o) { mutableStateOf(false) }
+    var sureBig by remember(o) { mutableStateOf(o.bigChanges.isEmpty()) }
     val names = remember(o) { o.plan.targets.keys.map { repo.tuning.tableName(work, it, lang) } }
     AlertDialog(
         onDismissRequest = onClose,
@@ -747,6 +748,15 @@ private fun TuneFileConfirm(o: Tuning.StockOffer, work: Tuning.Work, lang: Strin
                 Text(stringResource(R.string.tf_tables), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(names.take(40).joinToString("、") + (if (names.size > 40) " …（+${names.size - 40}）" else ""), fontSize = 12.sp, lineHeight = 17.sp, color = RxColors.muted)
                 if (o.plan.skipped.isNotEmpty()) Text(stringResource(R.string.tf_skipped, o.plan.skipped.size), fontSize = 12.sp, color = RxColors.muted, modifier = Modifier.padding(top = 6.dp))
+                if (o.bigChanges.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.tf_big, o.bigChanges.size), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = RxColors.danger)
+                    o.bigChanges.take(8).forEach { Text("· " + it.detail, fontSize = 12.sp, color = RxColors.danger) }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).clickable { sureBig = !sureBig }) {
+                        Checkbox(sureBig, { sureBig = it })
+                        Text(stringResource(R.string.tf_big_sure), fontSize = 13.sp)
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.tf_warning), fontSize = 12.sp, lineHeight = 17.sp, color = RxColors.warn)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).clickable { sure = !sure }) {
@@ -755,7 +765,7 @@ private fun TuneFileConfirm(o: Tuning.StockOffer, work: Tuning.Work, lang: Strin
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onGo, enabled = sure) { Text(stringResource(R.string.tf_go)) } },
+        confirmButton = { TextButton(onClick = onGo, enabled = sure && sureBig) { Text(stringResource(R.string.tf_go)) } },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.map_close)) } },
     )
 }

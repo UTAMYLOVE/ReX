@@ -612,4 +612,22 @@
     <string name="tf_warning">Writing changes how the engine runs. Only write a file you know is meant for this bike and this engine build. Keep the ignition on and the phone connected until it finishes. This has not been tested on a real bike.</string>
     <string name="tf_sure">This file is for this bike, and the engine is off</string>
     <string name="tf_go">Write</string>
+    <string name="guard_title">Tuning protection</string>
+    <string name="guard_autotune">Auto-tune lock</string>
+    <string name="guard_autotune_hint">Auto-tune, super auto-tune and wide-band closed loop let the ECU rewrite the fuel tables by itself. While locked they cannot be switched on from Yozakura, and a tune file that would switch them on is not written. Switching them off is always allowed.</string>
+    <string name="guard_fuse">Fuse (big changes)</string>
+    <string name="guard_fuse_hint">Compared with the backup taken when tuning started, a cell may not move further than: ignition +3° more advance, fuel −10%, target AFR +0.8 leaner. Changes in the safe direction (more fuel, less advance, richer) are never stopped. Small steps add up to the same limit.</string>
+    <string name="guard_riding">No writing while riding</string>
+    <string name="guard_riding_hint">Uses the phone GPS: above 10 km/h nothing is written. (The wheel speed is not used, so revving on the centre stand still works.)</string>
+    <string name="guard_always_hint">Always on, whatever these switches say: writing a tune file, restoring stock and QB need the engine off and the battery at 12.0 V or more; a tune file must match the ECU exactly; every table is read back after writing.</string>
+    <string name="guard_off_title">Turn this protection off?</string>
+    <string name="guard_off_text">It is there to stop changes that can damage the engine in seconds. Only turn it off if you know exactly what you are changing, and turn it back on afterwards.</string>
+    <string name="guard_off_go">Turn off</string>
+    <string name="guard_refused_autotune">%1$s: the auto-tune lock is on, so it cannot be switched on. To allow it, turn off the auto-tune lock in Settings → Tuning protection.</string>
+    <string name="guard_refused_big">Over the fuse: %1$s. Too big a step in the dangerous direction compared with the backup; nothing was written. Change less, or turn the fuse off in Settings → Tuning protection.</string>
+    <string name="guard_refused_riding">Riding (GPS over 10 km/h): nothing is written. Stop first.</string>
+    <string name="guard_low_volt">The battery is at %1$s V, below 12.0 V. A write or flash can be cut off when the voltage is low. Charge the battery first.</string>
+    <string name="tf_err_autotune">the file would switch on auto-tune (%1$s) and the auto-tune lock is on, so it is not written.</string>
+    <string name="tf_big">%1$d tables go over the fuse (big change in the dangerous direction):</string>
+    <string name="tf_big_sure">I know these are big changes and I still want to write them</string>
 </resources>

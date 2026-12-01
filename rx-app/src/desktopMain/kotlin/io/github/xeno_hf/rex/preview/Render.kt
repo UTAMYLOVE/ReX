@@ -145,6 +145,7 @@ fun main(args: Array<String>) {
         shot("app_${tab.lowercase()}", 412, 892, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = tab) }
     }
     repo.setTheme(ThemeChoice.NIPPON)
+    shot("app_settings_tall", 412, 3600, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = "Settings") }
     shot("app_monitor_day", 412, 892, ThemeChoice.NIPPON, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = "Monitor") }
     repo.setTheme(ThemeChoice.YOZAKURA)
     // 小螢幕（360 dp 寬）檢查有沒有擠爆

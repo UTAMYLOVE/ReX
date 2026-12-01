@@ -224,8 +224,12 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
                 if (fromTemplate && incompatible()) return@launch
                 // 連線代號：建立時記下（應該就是開始讀回時的 gen），之後每次讀寫、換進編輯器之前都比，斷線、換了 ECU 就不再讀寫、不套
                 // 功能互斥（[xb.link.Interlocks]）由即時調校在寫進 ECU 的那一刻執行：功能頁、表格編輯器、復原、儀表鈕（[dashWrite]）都經過它
+                // 夜櫻的寫入保險：每張表送出前檢查（自動調校鎖、保險絲、騎車中），基準是這次開始時的備份
+                val baseRows = snap.ok.associate { it.def.absId to it.rows }
+                val platform = rx.protocol.EcuPlatform.ofNode(s.node)
                 val live = LiveTuning(s, tune, snap, scope, log = { repo.log("Tuning: $it") }, editor = liveEditor(tune), connection = { s.generation },
-                    interlocks = xb.link.Interlocks.ofNode(s.node))
+                    interlocks = xb.link.Interlocks.ofNode(s.node),
+                    guard = { id, def, rows -> guardWrite(id, def, rows, baseRows[id], platform) })
                 val unreadable = snap.failed.map { it.def.absId }.toSet()
                 // 只准寫讀得到、已備份的表；連線代號要跟開始讀回時一樣
                 if (!s.enableCalibration(snap.ok.map { EcuSync.index(it.def) }.toSet(), ::calCommandAllowed, gen)) {
@@ -414,6 +418,8 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
         val fromFile: Boolean = false,
         /** 檔案的身分（車種、Table_ID、V、C），給確認框顯示。 */
         val identity: String = "",
+        /** 超過保險絲的修改（每張表第一格）；有的話確認框要多勾一次。 */
+        val bigChanges: List<xb.link.TuneGuard.Refusal> = emptyList(),
     ) {
         val differing: Int get() = plan.differing
     }
@@ -465,6 +471,8 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
     suspend fun applyStock(offer: StockOffer): LiveTuning.RestoreReport? {
         val w = work ?: return null
         if (offer.work !== w) return null
+        engineOffOrError()
+        lowVoltage()?.let { error(it) }
         repo.log("Tuning: stock restore from ${offer.file} (${offer.differing} tables differ, ${offer.plan.skipped.size} skipped)")
         val c = w.live.confirmedRestore(fresh(w), recheck = dash(w), learning = learning(w)) {
             stockPlan(w, offer.stock).takeIf { samePlan(it, offer.plan) }?.targets
@@ -518,9 +526,47 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
         }
         val bad = xb.tune.TuneFileWrite.unsafeTables(fileTune, planned.first.targets.keys)
         if (bad.isNotEmpty()) error(Strings.get(R.string.tf_err_unsafe, bad.size, bad.take(6).joinToString("、") { tableName(w, it) }))
+        // 夜櫻保護：檔案會把自動調校打開，自動調校鎖著就不寫；超過保險絲的修改列出來，確認框要多勾一次
+        val baseOf = { id: Int -> w.snapshot.ok.firstOrNull { it.def.absId == id }?.rows }
+        val platform = rx.protocol.EcuPlatform.ofNode(w.session.node)
+        if (repo.guardAutoTune.value) {
+            val on = xb.link.TuneGuard.turnsOnLearning(platform, planned.first.targets, baseOf)
+            if (on.isNotEmpty()) error(Strings.get(R.string.tf_err_autotune, on.joinToString("、") { tableName(w, it) }))
+        }
+        val big = if (repo.guardFuse.value) xb.link.TuneGuard.bigChanges({ w.tune.definition(it) }, planned.first.targets, baseOf, limits) else emptyList()
         val hash = xb.crypto.XbCrypto.sha256(bytes).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }.take(16)
         repo.log("Tuning: tune file ${name ?: "?"} ${xb.tune.TuneFileWrite.identity(tf)} sha256 $hash: ${planned.first.differing} tables differ, ${planned.first.skipped.size} skipped")
-        return StockOffer(w, planned.first, fileTune, name ?: "tune", hash, learningActive = planned.second, fromFile = true, identity = xb.tune.TuneFileWrite.identity(tf))
+        return StockOffer(w, planned.first, fileTune, name ?: "tune", hash, learningActive = planned.second, fromFile = true, identity = xb.tune.TuneFileWrite.identity(tf), bigChanges = big)
+    }
+
+    /** 調校保險絲的上限（[xb.link.TuneGuard.Limits]）。 */
+    val limits = xb.link.TuneGuard.Limits()
+
+    /** 騎車中（手機 GPS 時速超過 10 km/h；架中柱催油門輪速會動，所以不看車上的輪速）。 */
+    private fun riding(): Boolean = repo.guardRiding.value && (repo.gps.fresh()?.speedKmh ?: 0.0) > 10.0
+
+    /** 每張表寫進 ECU 之前的夜櫻保險（在通道的執行緒上叫；只讀 StateFlow）。回原因＝不寫。 */
+    private fun guardWrite(id: Int, def: xb.tune.TableDef, rows: List<LongArray>, base: List<LongArray>?, platform: rx.protocol.EcuPlatform?): String? {
+        if (riding()) return Strings.get(R.string.guard_refused_riding)
+        val r = xb.link.TuneGuard.check(id, def, platform, rows, base, repo.guardAutoTune.value, if (repo.guardFuse.value) limits else null) ?: return null
+        return when (r.code) {
+            xb.link.TuneGuard.AUTOTUNE -> Strings.get(R.string.guard_refused_autotune, r.detail)
+            else -> Strings.get(R.string.guard_refused_big, r.detail)
+        }
+    }
+
+    /** 寫入調校檔、還原原廠、QB 之前：電瓶電壓夠不夠（有即時資料才判斷）。不夠回原因。 */
+    fun lowVoltage(): String? {
+        val v = repo.live.value?.v(io.github.xeno_hf.rex.ui.Ch.VBATT) ?: return null
+        return if (v in 1.0..11.99) Strings.get(R.string.guard_low_volt, rx.protocol.Fmt.fixed(v, 1)) else null
+    }
+
+    /** 引擎要熄火、車子不能在動。 */
+    private fun engineOffOrError() {
+        val l = repo.live.value
+        val rpm = l?.v(io.github.xeno_hf.rex.ui.Ch.RPM) ?: 0.0
+        val speed = l?.v(io.github.xeno_hf.rex.ui.Ch.SPEED) ?: 0.0
+        if (rpm > 0.5 || speed > 0.5 || riding()) error(Strings.get(R.string.tf_err_engine))
     }
 
     /** 表的顯示名稱（有中文短名用短名）。 */
@@ -539,10 +585,8 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
     suspend fun applyFile(offer: StockOffer): FileResult? {
         val w = work ?: return null
         if (offer.work !== w || !offer.fromFile) return null
-        val l = repo.live.value
-        val rpm = l?.v(io.github.xeno_hf.rex.ui.Ch.RPM) ?: 0.0
-        val speed = l?.v(io.github.xeno_hf.rex.ui.Ch.SPEED) ?: 0.0
-        if (rpm > 0.5 || speed > 0.5) error(Strings.get(R.string.tf_err_engine))
+        engineOffOrError()
+        lowVoltage()?.let { error(it) }
         val saved = if (repo.xtune.container() != null) {
             try { saveTuneFile() } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

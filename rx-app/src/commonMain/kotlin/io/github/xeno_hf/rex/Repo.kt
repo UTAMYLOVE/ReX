@@ -293,6 +293,14 @@ class Repo(val platform: Platform) {
     /** 爆閃轉速；0＝還沒設，跟著紅線（紅線前 200）。 */
     val flashRpm = MutableStateFlow(prefs.getInt("flashRpm", 0))
     fun setFlashRpm(v: Int) { val x = v.coerceIn(3000, 12_000); flashRpm.value = x; prefs.putInt("flashRpm", x) }
+    /** 調校保護（夜櫻）：自動調校鎖、保險絲（大幅修改）、騎車中禁止寫入。預設全開。 */
+    val guardAutoTune = MutableStateFlow(prefs.getBoolean("guardAutoTune", true))
+    fun setGuardAutoTune(v: Boolean) { guardAutoTune.value = v; prefs.putBoolean("guardAutoTune", v) }
+    val guardFuse = MutableStateFlow(prefs.getBoolean("guardFuse", true))
+    fun setGuardFuse(v: Boolean) { guardFuse.value = v; prefs.putBoolean("guardFuse", v) }
+    val guardRiding = MutableStateFlow(prefs.getBoolean("guardRiding", true))
+    fun setGuardRiding(v: Boolean) { guardRiding.value = v; prefs.putBoolean("guardRiding", v) }
+
     /** 熱車模式：引擎還沒熱時，把紅區和爆閃轉速暫時壓低。 */
     val warmMode = MutableStateFlow(prefs.getBoolean("warmMode", true))
     fun setWarmMode(v: Boolean) { warmMode.value = v; prefs.putBoolean("warmMode", v) }

@@ -127,6 +127,11 @@ class LiveTuning(
      * 會把互斥的功能打開時，先把 ECU 上衝突的功能關掉、讀回確認，才寫這一個。null＝不管（測試、XB 還原時另開的那個）。
      */
     private val interlocks: Interlocks? = null,
+    /**
+     * 夜櫻的寫入保險（[TuneGuard]）：每張表送出第一幀之前，拿「這次要寫進 ECU 的整張值」問一次；回非 null（原因）就整張不送、標成失敗，
+     * 內容留在編輯器。一般寫入、全寫、功能頁、貼上、復原都經過這裡。可能在任何執行緒呼叫，要執行緒安全。null＝不檢查。
+     */
+    private val guard: ((absId: Int, def: TableDef, rows: List<LongArray>) -> String?)? = null,
 ) {
     sealed interface TableState {
         /** 跟 ECU 一致。 */
@@ -1278,6 +1283,14 @@ class LiveTuning(
         val bad = rows.sumOf { r -> mine[r].indices.count { c -> (full || wanted(r, c)) && Convert.isOutOfRange(def, if (full) mine[r][c] else want[r to c] ?: mine[r][c]) } }
         if (bad > 0) {
             setState(absId, TableState.OutOfRange(bad)); return _states.value[absId]
+        }
+        // 夜櫻的寫入保險：要寫進 ECU 的整張值（使用者改的格子用使用者的值，其他用 ECU 現值）不合規則就整張不送
+        guard?.let { g ->
+            val after = mine.indices.map { r -> LongArray(mine[r].size) { c -> if (full) mine[r][c] else want[r to c] ?: ecu[r][c] } }
+            g(absId, def, after)?.let { why ->
+                log("${def.name}: not sent (guard: $why)")
+                setState(absId, TableState.Failed(why)); return _states.value[absId]
+            }
         }
         // 交易邊界：還沒送第一幀。這時候不准寫（背景時間用完、關程式）就整張不送，
         // 內容留著、標成還沒送（不重排計時：解除後下一次編輯或 flushAll 才送）

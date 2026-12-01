@@ -596,4 +596,22 @@
     <string name="tf_warning">寫入會直接改變引擎的運作。只寫你確定是給這台車、這顆引擎的檔案。寫完之前保持電門開著、手機連著。這個功能尚未經實車驗證。</string>
     <string name="tf_sure">我確認這份檔案是給這台車的，而且引擎已熄火</string>
     <string name="tf_go">寫入</string>
+    <string name="guard_title">調校保護</string>
+    <string name="guard_autotune">自動調校鎖</string>
+    <string name="guard_autotune_hint">自動調校、超級自動調校、寬域閉迴路會讓 ECU 自己改油表。鎖著的時候，夜櫻不能把它們打開，會把它們打開的調校檔也不寫。關掉一律可以。</string>
+    <string name="guard_fuse">保險絲（大幅修改保護）</string>
+    <string name="guard_fuse_hint">跟開始調校時的備份比，每一格不能超過：點火提前多 3°、油量少 10%、目標空燃比變稀 0.8。往安全方向（加油、退點火、調濃）不擋。分好幾次小改也會累積到同一個上限。</string>
+    <string name="guard_riding">騎車中禁止寫入</string>
+    <string name="guard_riding_hint">用手機 GPS 判斷：時速超過 10 公里就不寫入。（不看車上的輪速，所以架中柱催油門照樣可以調。）</string>
+    <string name="guard_always_hint">以下不受開關影響、一律開著：寫入調校檔、還原原廠、QB 燒錄要引擎熄火、電瓶 12.0 V 以上；調校檔要跟 ECU 完全同款同版；每張表寫完都讀回確認。</string>
+    <string name="guard_off_title">要關掉這個保護嗎？</string>
+    <string name="guard_off_text">它是用來擋住可能幾秒內就傷到引擎的修改。只有在你很清楚自己在改什麼的時候才關，改完記得開回來。</string>
+    <string name="guard_off_go">關掉</string>
+    <string name="guard_refused_autotune">%1$s：自動調校鎖著，不能打開。要開的話到設定 → 調校保護關掉自動調校鎖。</string>
+    <string name="guard_refused_big">超過保險絲：%1$s。跟備份比往危險方向改太多，沒有寫入。請改小一點，或到設定 → 調校保護關掉保險絲。</string>
+    <string name="guard_refused_riding">騎車中（GPS 時速超過 10 公里）：不寫入，請先停車。</string>
+    <string name="guard_low_volt">電瓶電壓只有 %1$s V，低於 12.0 V。電壓不夠時寫入或燒錄可能中斷，請先充電。</string>
+    <string name="tf_err_autotune">這份檔案會把自動調校打開（%1$s），自動調校鎖著，所以不寫。</string>
+    <string name="tf_big">有 %1$d 張表超過保險絲（往危險方向大幅修改）：</string>
+    <string name="tf_big_sure">我知道有大幅修改，確定還是要寫</string>
 </resources>

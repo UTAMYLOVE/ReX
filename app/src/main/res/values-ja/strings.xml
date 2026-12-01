@@ -596,4 +596,22 @@
     <string name="tf_warning">書き込みはエンジンの動作を直接変えます。この車両とエンジンに合うと確かなファイルだけを書き込んでください。終わるまでキーはオン、スマホは接続したままにしてください。実車では未検証です。</string>
     <string name="tf_sure">このファイルはこの車両用で、エンジンは止まっています</string>
     <string name="tf_go">書き込む</string>
+    <string name="guard_title">チューニング保護</string>
+    <string name="guard_autotune">オートチューンロック</string>
+    <string name="guard_autotune_hint">オートチューン、スーパーオートチューン、ワイドバンド閉ループは ECU が燃料テーブルを自分で書き換えます。ロック中は夜桜からオンにできず、オンにするチューニングファイルも書き込みません。オフにするのは常に可能です。</string>
+    <string name="guard_fuse">ヒューズ（大きな変更の保護）</string>
+    <string name="guard_fuse_hint">調整開始時のバックアップと比べ、各セルは点火進角 +3°、燃料 −10%、目標空燃比 +0.8（リーン）を超えて変えられません。安全側（増量、遅角、リッチ）は制限しません。小分けにしても同じ上限に積み上がります。</string>
+    <string name="guard_riding">走行中は書き込み禁止</string>
+    <string name="guard_riding_hint">スマホの GPS で判断し、10 km/h を超えると書き込みません（車輪速は見ないので、センタースタンドで回しての調整はできます）。</string>
+    <string name="guard_always_hint">以下は常に有効です：チューニングファイル書き込み、純正復元、QB はエンジン停止とバッテリー 12.0 V 以上が必要。ファイルは ECU と完全一致が必要。書き込み後は全テーブルを読み戻して確認します。</string>
+    <string name="guard_off_title">この保護をオフにしますか？</string>
+    <string name="guard_off_text">数秒でエンジンを傷める変更を止めるための保護です。何を変えるか完全に分かっている場合だけオフにし、終わったら戻してください。</string>
+    <string name="guard_off_go">オフにする</string>
+    <string name="guard_refused_autotune">%1$s：オートチューンロック中のためオンにできません。設定 → チューニング保護でロックを解除してください。</string>
+    <string name="guard_refused_big">ヒューズ超過：%1$s。バックアップと比べて危険側への変更が大きすぎるため書き込んでいません。変更を小さくするか、設定でヒューズをオフにしてください。</string>
+    <string name="guard_refused_riding">走行中（GPS 10 km/h 超）のため書き込みません。停車してください。</string>
+    <string name="guard_low_volt">バッテリーが %1$s V で 12.0 V 未満です。電圧が低いと書き込みや書き換えが途中で止まることがあります。先に充電してください。</string>
+    <string name="tf_err_autotune">このファイルはオートチューン（%1$s）をオンにするため、ロック中は書き込みません。</string>
+    <string name="tf_big">%1$d 個のテーブルがヒューズを超えています（危険側への大きな変更）：</string>
+    <string name="tf_big_sure">大きな変更だと分かった上で書き込みます</string>
 </resources>

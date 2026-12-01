@@ -48,6 +48,6 @@ tasks.withType<Test>().configureEach {
 if (rootProject.name == "rx") {
     kotlin.sourceSets.getByName("commonMain").kotlin.exclude("**/EcuLink.kt", "**/AmcWrite.kt", "**/LiveMonitor.kt")
     kotlin.sourceSets.getByName("jvmMain").kotlin.exclude("**/TcpTransport.kt")
-    kotlin.sourceSets.getByName("jvmTest").kotlin.include("**/LiveTuningSafetyTest.kt")
+    kotlin.sourceSets.getByName("jvmTest").kotlin.include("**/LiveTuningSafetyTest.kt", "**/TuneGuardTest.kt")
     tasks.matching { it.name.startsWith("ios") && it.name.endsWith("Test") }.configureEach { enabled = false }
 }

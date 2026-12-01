@@ -323,13 +323,14 @@ fun YzSettings(onEditConnection: () -> Unit, onStatus: () -> Unit) {
         YzAiSettings()
         // 調校相關：跟電腦（XenoBrex）同步調校包與錄製、改 ECU 調校密碼
         YzSection(5, stringResource(R.string.set_sync)) { SyncSettings(title = false) }
-        YzSection(6, stringResource(R.string.set_password)) { PasswordSettings(title = false) }
-        YzSection(7, stringResource(R.string.set_look)) {
+        YzSection(6, stringResource(R.string.guard_title)) { YzGuardSettings() }
+        YzSection(7, stringResource(R.string.set_password)) { PasswordSettings(title = false) }
+        YzSection(8, stringResource(R.string.set_look)) {
             val theme by repo.theme.collectAsState()
             val cur = if (theme == ThemeChoice.YOZAKURA) ThemeChoice.YOZAKURA else ThemeChoice.NIPPON
             YzSegmented(listOf(ThemeChoice.NIPPON, ThemeChoice.YOZAKURA).map { it to stringResource(it.label) }, cur, { repo.setTheme(it) })
         }
-        YzSection(8, stringResource(R.string.set_about)) {
+        YzSection(9, stringResource(R.string.set_about)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YzDecal(scale = 0.8f)
                 Spacer(Modifier.width(14.dp))
@@ -441,5 +442,31 @@ private fun YzLogPage(onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize()) {
             items(events.takeLast(200).reversed()) { Mono(it, RxColors.muted, 11) }
         }
+    }
+}
+
+/** 調校保護的三個開關（預設全開）。關掉之前要再確認一次。 */
+@Composable
+private fun YzGuardSettings() {
+    val repo = LocalRepo.current
+    val at by repo.guardAutoTune.collectAsState()
+    val fuse by repo.guardFuse.collectAsState()
+    val ride by repo.guardRiding.collectAsState()
+    var confirmOff by remember { mutableStateOf<(() -> Unit)?>(null) }
+    YzSwitchRow(stringResource(R.string.guard_autotune), at) { if (it) repo.setGuardAutoTune(true) else confirmOff = { repo.setGuardAutoTune(false) } }
+    YzHint(stringResource(R.string.guard_autotune_hint))
+    YzSwitchRow(stringResource(R.string.guard_fuse), fuse, divider = true) { if (it) repo.setGuardFuse(true) else confirmOff = { repo.setGuardFuse(false) } }
+    YzHint(stringResource(R.string.guard_fuse_hint))
+    YzSwitchRow(stringResource(R.string.guard_riding), ride, divider = true) { if (it) repo.setGuardRiding(true) else confirmOff = { repo.setGuardRiding(false) } }
+    YzHint(stringResource(R.string.guard_riding_hint))
+    YzHint(stringResource(R.string.guard_always_hint))
+    confirmOff?.let { off ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmOff = null },
+            title = { Text(stringResource(R.string.guard_off_title)) },
+            text = { Text(stringResource(R.string.guard_off_text), fontSize = 14.sp) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { off(); confirmOff = null }) { Text(stringResource(R.string.guard_off_go), color = RxColors.danger) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmOff = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }

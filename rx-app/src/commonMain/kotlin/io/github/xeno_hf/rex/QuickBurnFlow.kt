@@ -141,6 +141,8 @@ class QuickBurnFlow(private val repo: Repo) {
         synchronized(lock) {
             val ready = _state.value as? State.Ready ?: return null
             if (ready.offer !== offer) return null
+            // 夜櫻：電瓶電壓不夠就不開始（燒到一半沒電，ECU 可能開不了機）
+            repo.tuning.lowVoltage()?.let { why -> _state.value = State.Failed(why); return why }
             _state.value = State.Burning(0, offer.groups)
         }
         // 呼叫的協程被取消也做完，結果一定發布（不會停在「燒錄中」）
