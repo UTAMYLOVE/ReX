@@ -630,4 +630,30 @@
     <string name="tf_err_autotune">the file would switch on auto-tune (%1$s) and the auto-tune lock is on, so it is not written.</string>
     <string name="tf_big">%1$d tables go over the fuse (big change in the dangerous direction):</string>
     <string name="tf_big_sure">I know these are big changes and I still want to write them</string>
+    <string name="tune_div_title">Divide by</string>
+    <string name="tune_revert">Revert table</string>
+    <string name="tune_reverted">This table is back to the values read when tuning started.</string>
+    <string name="tune_not_modified">This table has not been changed.</string>
+    <string name="tune_track">Follow</string>
+    <string name="tune_axis_mode">Edit axis</string>
+    <string name="tune_axis_fixed">This axis is fixed and cannot be edited.</string>
+    <string name="tune_axis_pick">Tap the axis numbers (top row or left column) to select them.</string>
+    <string name="tune_axis_sel">Axis %1$s: %2$s</string>
+    <string name="tune_axis_confirm_title">Change a shared axis?</string>
+    <string name="tune_axis_confirm">%1$s on axis %2$s. %3$d tables use this axis and all of them move with it: %4$s.
+
+The numbers in the cells stay the same, but they now apply at different rpm or load points, so fuel and ignition shift too. Check those tables afterwards.</string>
+    <string name="tune_axis_done">%1$s on axis: %2$d points changed (%3$d tables share it).</string>
+    <string name="tune_copy">Copy</string>
+    <string name="tune_paste">Paste</string>
+    <string name="tune_copied">Copied %1$d × %2$d cells.</string>
+    <string name="tune_paste_out">Does not fit: %1$d × %2$d cells pasted from here would run past the edge of the table.</string>
+    <string name="tune_compare">Compare file</string>
+    <string name="tune_compare_on">Comparing with %1$s · %2$d tables differ</string>
+    <string name="tune_compare_close">Close compare</string>
+    <string name="tune_compare_diff_only">Only differing</string>
+    <string name="tune_compare_err">Cannot compare: %1$s</string>
+    <string name="tune_take_cells">Take selected</string>
+    <string name="tune_take_table">Take whole table</string>
+    <string name="tune_other_value">file: %1$s</string>
 </resources>

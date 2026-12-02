@@ -333,6 +333,7 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
             w.session.disableCalibration()
         } else repo.session?.disableCalibration()
         _state.value = if (reason != null) State.Failed(reason) else State.Idle
+        _compare.value = null
         revision.value++
     }
 
@@ -504,15 +505,7 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
         val w = work ?: error(Strings.get(R.string.tune_err_dropped))
         if (bytes.size > xb.tune.TuneFileWrite.MAX_BYTES) error(Strings.get(R.string.tf_err_parse))
         check(w.snapshot.complete) { Strings.get(R.string.tf_err_incomplete, w.unreadable.size) }
-        val tf = withContext(Dispatchers.Default) {
-            // .xbx（XenoBrex 專案）裡面包著調校檔
-            val raw = if (xb.container.XbxProject.isXbx(bytes)) runCatching { xb.container.XbxProject.read(bytes).tuneBytes }.getOrElse { error(Strings.get(R.string.tf_err_parse)) } else bytes
-            val plain = if (xb.container.TuneContainer.looksEncrypted(raw)) {
-                val c = repo.xtune.container() ?: error(Strings.get(R.string.tf_err_keys))
-                runCatching { c.decrypt(raw) }.getOrElse { error(Strings.get(R.string.tf_err_decrypt)) }
-            } else raw
-            runCatching { xb.tune.TuneFile.parse(plain.decodeToString().removePrefix("\uFEFF")) }.getOrElse { error(Strings.get(R.string.tf_err_parse)) }
-        }
+        val tf = parseTuneBytes(bytes)
         val ecu = w.tune.file
         if (!xb.tune.TuneFileWrite.sameIdentity(tf, ecu))
             error(Strings.get(R.string.tf_err_mismatch, xb.tune.TuneFileWrite.identity(tf), xb.tune.TuneFileWrite.identity(ecu)))
@@ -538,6 +531,41 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
         repo.log("Tuning: tune file ${name ?: "?"} ${xb.tune.TuneFileWrite.identity(tf)} sha256 $hash: ${planned.first.differing} tables differ, ${planned.first.skipped.size} skipped")
         return StockOffer(w, planned.first, fileTune, name ?: "tune", hash, learningActive = planned.second, fromFile = true, identity = xb.tune.TuneFileWrite.identity(tf), bigChanges = big)
     }
+
+    /** 讀調校檔（.asx 等、.xml、.xbx）：解密、解析。失敗丟出可以直接顯示的訊息。 */
+    private suspend fun parseTuneBytes(bytes: ByteArray): xb.tune.TuneFile = withContext(Dispatchers.Default) {
+        if (bytes.size > xb.tune.TuneFileWrite.MAX_BYTES) error(Strings.get(R.string.tf_err_parse))
+        // .xbx（XenoBrex 專案）裡面包著調校檔
+        val raw = if (xb.container.XbxProject.isXbx(bytes)) runCatching { xb.container.XbxProject.read(bytes).tuneBytes }.getOrElse { error(Strings.get(R.string.tf_err_parse)) } else bytes
+        val plain = if (xb.container.TuneContainer.looksEncrypted(raw)) {
+            val c = repo.xtune.container() ?: error(Strings.get(R.string.tf_err_keys))
+            runCatching { c.decrypt(raw) }.getOrElse { error(Strings.get(R.string.tf_err_decrypt)) }
+        } else raw
+        runCatching { xb.tune.TuneFile.parse(plain.decodeToString().removePrefix("\uFEFF")) }.getOrElse { error(Strings.get(R.string.tf_err_parse)) }
+    }
+
+    /** 比較中的調校檔（只讀，不會寫進 ECU；要用它的值得在編輯器按「取用」，照一般修改送出）。 */
+    class Compare(val name: String, val tune: Tune)
+    private val _compare = MutableStateFlow<Compare?>(null)
+    val compare: StateFlow<Compare?> = _compare
+
+    /** 打開一份調校檔來比較。型號、版本要跟 ECU 一樣（同一套定義才對得上格子）。 */
+    suspend fun openCompare(name: String?, bytes: ByteArray): Compare {
+        val w = work ?: error(Strings.get(R.string.tune_err_dropped))
+        val tf = parseTuneBytes(bytes)
+        if (!xb.tune.TuneFileWrite.sameIdentity(tf, w.tune.file))
+            error(Strings.get(R.string.tf_err_mismatch, xb.tune.TuneFileWrite.identity(tf), xb.tune.TuneFileWrite.identity(w.tune.file)))
+        val c = Compare(name ?: "tune", Tune(w.tune.definitions, w.tune.scales, tf, w.tune.attachedDefinitions))
+        if (work !== w) error(Strings.get(R.string.tune_err_dropped))
+        _compare.value = c
+        revision.value++
+        return c
+    }
+
+    fun closeCompare() { _compare.value = null; revision.value++ }
+
+    /** 編輯器的剪貼簿：複製的格子（實際值，列 × 欄）。跨表貼上用。 */
+    var clip: Array<DoubleArray>? = null
 
     /** 調校保險絲的上限（[xb.link.TuneGuard.Limits]）。 */
     val limits = xb.link.TuneGuard.Limits()

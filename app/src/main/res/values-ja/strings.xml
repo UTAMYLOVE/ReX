@@ -614,4 +614,30 @@
     <string name="tf_err_autotune">このファイルはオートチューン（%1$s）をオンにするため、ロック中は書き込みません。</string>
     <string name="tf_big">%1$d 個のテーブルがヒューズを超えています（危険側への大きな変更）：</string>
     <string name="tf_big_sure">大きな変更だと分かった上で書き込みます</string>
+    <string name="tune_div_title">割る</string>
+    <string name="tune_revert">この表を戻す</string>
+    <string name="tune_reverted">この表を調整開始時に読んだ値に戻しました。</string>
+    <string name="tune_not_modified">この表は変更されていません。</string>
+    <string name="tune_track">追従</string>
+    <string name="tune_axis_mode">軸を編集</string>
+    <string name="tune_axis_fixed">この軸は固定で、編集できません。</string>
+    <string name="tune_axis_pick">上の行か左の列の軸の数字をタップして選択してください。</string>
+    <string name="tune_axis_sel">軸 %1$s：%2$s</string>
+    <string name="tune_axis_confirm_title">共有の軸を変更しますか？</string>
+    <string name="tune_axis_confirm">軸 %2$s に「%1$s」。この軸を使う表が %3$d 枚あり、すべて一緒に変わります：%4$s。
+
+セルの数値はそのままですが、適用される回転数／負荷の位置が変わるため、燃料と点火もずれます。変更後にこれらの表を確認してください。</string>
+    <string name="tune_axis_done">軸「%1$s」：%2$d 点変更（%3$d 枚の表で共有）。</string>
+    <string name="tune_copy">コピー</string>
+    <string name="tune_paste">貼り付け</string>
+    <string name="tune_copied">%1$d × %2$d セルをコピーしました。</string>
+    <string name="tune_paste_out">収まりません：ここから %1$d × %2$d セル貼ると表の端を超えます。</string>
+    <string name="tune_compare">ファイル比較</string>
+    <string name="tune_compare_on">比較中：%1$s · %2$d 枚の表が異なる</string>
+    <string name="tune_compare_close">比較を閉じる</string>
+    <string name="tune_compare_diff_only">差分のみ</string>
+    <string name="tune_compare_err">比較できません：%1$s</string>
+    <string name="tune_take_cells">選択セルを取込</string>
+    <string name="tune_take_table">表ごと取込</string>
+    <string name="tune_other_value">相手：%1$s</string>
 </resources>

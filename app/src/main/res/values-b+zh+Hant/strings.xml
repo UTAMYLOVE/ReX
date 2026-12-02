@@ -614,4 +614,30 @@
     <string name="tf_err_autotune">這份檔案會把自動調校打開（%1$s），自動調校鎖著，所以不寫。</string>
     <string name="tf_big">有 %1$d 張表超過保險絲（往危險方向大幅修改）：</string>
     <string name="tf_big_sure">我知道有大幅修改，確定還是要寫</string>
+    <string name="tune_div_title">除以</string>
+    <string name="tune_revert">還原此表</string>
+    <string name="tune_reverted">這張表回到開始調校時讀到的數值。</string>
+    <string name="tune_not_modified">這張表沒有改過。</string>
+    <string name="tune_track">準星跟隨</string>
+    <string name="tune_axis_mode">改軸</string>
+    <string name="tune_axis_fixed">這條軸是固定的，不能改。</string>
+    <string name="tune_axis_pick">點上排或左欄的軸數字來選取。</string>
+    <string name="tune_axis_sel">軸 %1$s：%2$s</string>
+    <string name="tune_axis_confirm_title">要改共用的軸嗎？</string>
+    <string name="tune_axis_confirm">對軸 %2$s 做「%1$s」。有 %3$d 張表共用這條軸，會一起改變：%4$s。
+
+格子裡的數字不變，但套用的轉速／負荷位置變了，油和點火也會跟著移。改完請檢查這些表。</string>
+    <string name="tune_axis_done">軸「%1$s」：改了 %2$d 點（%3$d 張表共用）。</string>
+    <string name="tune_copy">複製</string>
+    <string name="tune_paste">貼上</string>
+    <string name="tune_copied">已複製 %1$d × %2$d 格。</string>
+    <string name="tune_paste_out">放不下：從這裡貼 %1$d × %2$d 格會超出表格。</string>
+    <string name="tune_compare">比較檔案</string>
+    <string name="tune_compare_on">比較中：%1$s · %2$d 張表不同</string>
+    <string name="tune_compare_close">關閉比較</string>
+    <string name="tune_compare_diff_only">只看不同</string>
+    <string name="tune_compare_err">無法比較：%1$s</string>
+    <string name="tune_take_cells">取用選取格</string>
+    <string name="tune_take_table">取用整張</string>
+    <string name="tune_other_value">對方：%1$s</string>
 </resources>
