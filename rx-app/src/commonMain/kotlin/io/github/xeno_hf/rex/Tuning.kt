@@ -84,6 +84,9 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
 
     val work: Work? get() = (_state.value as? State.Ready)?.work
 
+    /** 只給桌面預覽用：直接把一份假的調校工作放上畫面（不連線、不讀寫）。 */
+    internal fun previewReady(w: Work) { _state.value = State.Ready(w); revision.value++ }
+
     private var job: Job? = null
     private var watch: Job? = null
     /** 目前這一次準備（[start]）的記號；停止（[stopInternal]）時清掉。 */

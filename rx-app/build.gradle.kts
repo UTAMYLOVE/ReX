@@ -113,5 +113,6 @@ if (preview) {
         args(layout.buildDirectory.dir("preview").get().asFile.path)
         systemProperty("java.awt.headless", "true")
         providers.gradleProperty("rx.anim").orNull?.let { systemProperty("rx.anim", it) }
+        providers.gradleProperty("rx.tune").orNull?.let { systemProperty("rx.tune", it) }
     }
 }

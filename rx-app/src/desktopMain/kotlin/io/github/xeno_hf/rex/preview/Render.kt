@@ -118,6 +118,40 @@ fun main(args: Array<String>) {
         return
     }
     val steady = listOf(20L, 40L, 60L)
+    // 調校畫面：用 XenoBrex 的示範定義檔（人工編的，不是 aRacer 的資料）做一份假的調校工作。-Prx.tune=<sample/definitions>
+    System.getProperty("rx.tune")?.let { dir ->
+        val d = File(dir)
+        fun t(n: String) = File(d, n).readText()
+        val files = mapOf(xb.tune.TunePack.CONTROL to t("ControlFile_S3.xml"), xb.tune.TunePack.SCALES to t("ScaleData.xml"),
+            xb.tune.TunePack.TEMPLATE to File(d.parentFile, "Demo.amx").readText(),
+            xb.tune.TunePack.GROUP to t("XECU_GroupDes.xml"), xb.tune.TunePack.SHORT to t("XECU_TabShortName.xml"), xb.tune.TunePack.DESC to t("XECU_ParaAndVarDes.xml"))
+        val pack = xb.tune.TunePack(mapOf("format" to xb.tune.TunePack.FORMAT, "platform" to "S3", "map_type" to "AMX", "c" to "7", "table_id" to "00_00_10_01", "serial" to "1"), files)
+        val opened = pack.open()
+        val tune = opened.tune
+        val reads = tune.definitions.tables.values.filter { tune.rows(it.absId) != null }.map { xb.link.TableRead.Ok(it, tune.rows(it.absId)!!) }
+        val snap = xb.link.Snapshot(xb.link.EcuIdentity(1, 1, 7, 1, "Demo", "00_00_10_01"), reads)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        val session = rx.session.Session({ kotlinx.coroutines.awaitCancellation() }, Repo.tableFor(Presets.ALL_CHANNELS, reg), null, scope, deviceType = 2)
+        val port = object : rx.protocol.SdoPort {
+            override suspend fun read(index: Int, sub: Int, block: Boolean): ByteArray = kotlinx.coroutines.awaitCancellation()
+            override suspend fun write(index: Int, sub: Int, data: ByteArray) { kotlinx.coroutines.awaitCancellation() }
+        }
+        val lt = xb.link.LiveTuning(port, tune, snap, scope)
+        // 示範用：主油表改兩格（粗體＝改過）
+        tune.adjust(1, listOf(xb.tune.Cell(3, 5), xb.tune.Cell(3, 6)), xb.tune.AdjustOp.Multiply, 1.05)
+        repo.tuning.previewReady(io.github.xeno_hf.rex.Tuning.Work(opened, session, lt, snap, Path(File(out, "backup.amx").path), emptySet(), 0L))
+        repo.setTheme(ThemeChoice.YOZAKURA)
+        repo.platform.kv.putBoolean("tuneFeatures", true)
+        shot("tune_menu", 412, 892, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = "Tune") }
+        repo.platform.kv.putBoolean("tuneFeatures", false)
+        shot("tune_table", 412, 1100, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = "Tune") }
+        repo.platform.kv.putBoolean("tuneGuideOpen", false)
+        shot("tune_table_closed", 412, 892, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = "Tune") }
+        repo.setTheme(ThemeChoice.NIPPON)
+        repo.platform.kv.putBoolean("tuneGuideOpen", true)
+        shot("tune_table_day", 412, 1100, ThemeChoice.NIPPON, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = "Tune") }
+        return
+    }
     io.github.xeno_hf.rex.ui.DialAnimator.demoPeak = 7400.0
     val revOn = listOf(1000L, 1050L, 1100L, 1150L) // 100 ms 後進 REV；1150 時在 ON 相位
     for (st in MonStyle.entries) {
