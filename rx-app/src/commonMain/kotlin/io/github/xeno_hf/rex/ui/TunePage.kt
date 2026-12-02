@@ -205,6 +205,8 @@ private fun XTuneImport(enabled: Boolean) {
         importing = true; msg = null
         scope.launch {
             val err = repo.xtune.import(dest)
+            // 夜櫻：匯入成功就順便做油圖定義（「只看油圖」不必再跟電腦同步）
+            if (err == null) runCatching { repo.buildMapDefsFromXTune() }
             msg = if (err == null) Strings.get(R.string.xt_done) to false else Strings.get(R.string.xt_err, err) to true
             importing = false
         }

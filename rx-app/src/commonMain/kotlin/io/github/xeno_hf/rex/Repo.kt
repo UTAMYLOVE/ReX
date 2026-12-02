@@ -1330,7 +1330,24 @@ class Repo(val platform: Platform) {
             mapDefs.value = Fs.list(mapDefsDir).filter { it.name.endsWith(".json") }.mapNotNull { f ->
                 runCatching { rx.session.MapDefs.parse(Fs.readText(f)) }.getOrNull()?.let { it.platform to it }
             }.toMap()
+            // 夜櫻：匯入過 XTune、卻還沒有油圖定義（沒跟電腦同步過）：用手機上的定義檔自己做
+            if (mapDefs.value.isEmpty()) runCatching { buildMapDefsFromXTune(replace = false) }
         }
+    }
+
+    /**
+     * 夜櫻：用匯入的 XTune 定義檔在手機上做油圖定義包（每個平台一份，見 [MapDefsBuilder]）。回做好幾份。
+     * [replace]＝false：已經有的平台（例如跟 XenoBrex 同步來、照版本篩過的）不蓋掉。
+     */
+    suspend fun buildMapDefsFromXTune(replace: Boolean = true): Int = withContext(Dispatchers.Default) {
+        val pack = xtune.pack() ?: return@withContext 0
+        var n = 0
+        for (p in pack.platforms) {
+            if (!replace && p.definition in mapDefs.value) continue
+            val json = runCatching { MapDefsBuilder.build(pack, p, "Yozakura") }.getOrNull() ?: continue
+            if (saveMapDefs(json.encodeToByteArray()) == null) n++
+        }
+        n
     }
 
     /** 收下一份定義包（XB 同步來的或使用者選的檔）。成功回 null，否則回原因。 */

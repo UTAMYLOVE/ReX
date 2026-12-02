@@ -413,7 +413,7 @@
     <string name="yz_grp_trip">行程</string>
     <string name="yz_all_ok">✓ 一切正常</string>
     <string name="tab_map">調校</string>
-    <string name="map_none">還沒有油圖定義。跟電腦上的 XenoBrex 同步就會拿到，或匯入用 xbrex sync mapdefs 匯出的檔案。</string>
+    <string name="map_none">還沒有油圖定義。在調校頁匯入過 XTune 的話，按下面的按鈕就能直接在手機上產生；也可以跟電腦上的 XenoBrex 同步，或匯入用 xbrex sync mapdefs 匯出的檔案。</string>
     <string name="map_import">匯入油圖定義</string>
     <string name="map_import_bad">不是油圖定義：%1$s</string>
     <string name="map_source">%1$s C%2$s · %3$d 張表（來自 XenoBrex）</string>
@@ -640,4 +640,6 @@
     <string name="tune_take_cells">取用選取格</string>
     <string name="tune_take_table">取用整張</string>
     <string name="tune_other_value">對方：%1$s</string>
+    <string name="map_from_xtune">用匯入的 XTune 產生</string>
+    <string name="map_from_xtune_none">匯入的 XTune 裡沒有可以顯示的油圖。</string>
 </resources>

@@ -429,7 +429,7 @@
     <string name="yz_grp_trip">Trip</string>
     <string name="yz_all_ok">✓ All normal</string>
     <string name="tab_map">Tune</string>
-    <string name="map_none">No map definitions yet. Sync with XenoBrex on your computer to get them, or import a file exported with xbrex sync mapdefs.</string>
+    <string name="map_none">No map definitions yet. If you imported XTune on the Tuning page, tap the button below to make them on this phone. You can also sync with XenoBrex on a computer, or import a file exported with xbrex sync mapdefs.</string>
     <string name="map_import">Import map definitions</string>
     <string name="map_import_bad">Not map definitions: %1$s</string>
     <string name="map_source">%1$s C%2$s · %3$d tables (from XenoBrex)</string>
@@ -656,4 +656,6 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="tune_take_cells">Take selected</string>
     <string name="tune_take_table">Take whole table</string>
     <string name="tune_other_value">file: %1$s</string>
+    <string name="map_from_xtune">Make from imported XTune</string>
+    <string name="map_from_xtune_none">The imported XTune has no map tables to show.</string>
 </resources>

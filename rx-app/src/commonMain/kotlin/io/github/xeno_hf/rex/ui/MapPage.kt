@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -69,6 +70,19 @@ fun MapScreen() {
         if (defs == null || defs.tables.isEmpty()) {
             Text(stringResource(R.string.map_none), color = RxColors.muted, fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))
+            // 夜櫻：匯入過 XTune 就能在手機上自己做，不必用電腦
+            val xt by repo.xtune.summary.collectAsState()
+            var building by remember { mutableStateOf(false) }
+            if (xt.definitions > 0) {
+                Button(enabled = !building, onClick = {
+                    building = true
+                    scope.launch {
+                        importErr = if (repo.buildMapDefsFromXTune() == 0) Strings.get(R.string.map_from_xtune_none) else null
+                        building = false
+                    }
+                }) { Text(stringResource(R.string.map_from_xtune)) }
+                Spacer(Modifier.height(6.dp))
+            }
             OutlinedButton(onClick = { pick() }) { Text(stringResource(R.string.map_import)) }
             importErr?.let { Text(stringResource(R.string.map_import_bad, it), color = RxColors.danger, fontSize = 12.sp) }
             return@Column

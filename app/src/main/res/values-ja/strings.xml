@@ -413,7 +413,7 @@
     <string name="yz_grp_trip">走行</string>
     <string name="yz_all_ok">✓ 異常なし</string>
     <string name="tab_map">チューニング</string>
-    <string name="map_none">マップ定義がまだありません。パソコンの XenoBrex と同期すると取得できます。xbrex sync mapdefs で書き出したファイルを読み込むこともできます。</string>
+    <string name="map_none">マップ定義がまだありません。調整ページで XTune を読み込んでいれば、下のボタンでこの端末で作成できます。パソコンの XenoBrex と同期するか、xbrex sync mapdefs で書き出したファイルを読み込むこともできます。</string>
     <string name="map_import">マップ定義を読み込む</string>
     <string name="map_import_bad">マップ定義ではありません：%1$s</string>
     <string name="map_source">%1$s C%2$s · %3$d 枚（XenoBrex から）</string>
@@ -640,4 +640,6 @@
     <string name="tune_take_cells">選択セルを取込</string>
     <string name="tune_take_table">表ごと取込</string>
     <string name="tune_other_value">相手：%1$s</string>
+    <string name="map_from_xtune">読み込んだ XTune から作成</string>
+    <string name="map_from_xtune_none">読み込んだ XTune に表示できるマップがありません。</string>
 </resources>
