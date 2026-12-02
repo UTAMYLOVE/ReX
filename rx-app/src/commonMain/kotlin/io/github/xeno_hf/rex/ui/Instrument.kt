@@ -47,7 +47,7 @@ object Inst {
     val aqua get() = if (B) Color.White else Color(0xFFA5DEE4)
     val peak get() = aqua
     /** 熱車小藍條（冷＝藍）：跟水色的最高轉速記號分得出來的深一點的藍。 */
-    val cold = Color(0xFF2F8CFF)
+    val cold = Color(0xFF1E90FF)
     val mocha get() = if (B) Color(0xFF6E6E74) else INK
     val bg get() = if (B) Color(0xFF0A0A0B) else ROSE
     val surf1 get() = if (B) Color(0xFF18181B) else ROSE
@@ -240,10 +240,21 @@ fun DrawScope.ledRing(
     d.warm?.let { (limit, normal) ->
         if (d.connected && normal > limit) {
             val a1 = RevScale.ang(limit.toDouble()); val a2 = RevScale.ang(normal.toDouble())
-            val rr = r2 + (if (r2 > 100f) 3.5f else 2f); val w = if (r2 > 100f) 3.5f else 2f
-            drawArc(Inst.cold.copy(alpha = .28f), a1, a2 - a1, false, Offset(cx - rr, cy - rr), Size(2 * rr, 2 * rr), style = Stroke(w * 2.2f))
+            val big = r2 > 100f
+            // 還沒亮的燈格在藍區裡整格染藍（一眼看得出哪一段現在不要進去）
+            for (n in 1..Inst.SEGS) {
+                if (n <= lit) continue
+                val s1 = maxOf(135 + (n - 1) * Inst.PITCH + gapDeg / 2, a1); val s2 = minOf(135 + n * Inst.PITCH - gapDeg / 2, a2)
+                if (s2 > s1) drawPath(sectorPath(cx, cy, r1, r2, s1, s2), Inst.cold.copy(alpha = .42f))
+            }
+            // 外緣一條粗藍條＋光暈，起點一條長藍線標出現在的上限
+            val w = if (big) 6.5f else 3f
+            val rr = r2 + w / 2 - (if (big) 1f else .5f)
+            drawArc(Inst.cold.copy(alpha = .30f), a1, a2 - a1, false, Offset(cx - rr, cy - rr), Size(2 * rr, 2 * rr), style = Stroke(w * 2.4f))
             drawArc(Inst.cold, a1, a2 - a1, false, Offset(cx - rr, cy - rr), Size(2 * rr, 2 * rr), style = Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            drawLine(Inst.cold, pt(cx, cy, r1 - 4, a1), pt(cx, cy, rr, a1), strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val t1 = r1 - (if (big) 12f else 4f); val t2 = rr + w / 2
+            drawLine(Inst.cold.copy(alpha = .35f), pt(cx, cy, t1, a1), pt(cx, cy, t2, a1), strokeWidth = if (big) 11f else 5f)
+            drawLine(Inst.cold, pt(cx, cy, t1, a1), pt(cx, cy, t2, a1), strokeWidth = if (big) 5f else 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
     // 最近 3 秒的最高轉速
