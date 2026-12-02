@@ -533,7 +533,7 @@ class Tuning(private val repo: Repo, private val scope: CoroutineScope) {
             val on = xb.link.TuneGuard.turnsOnLearning(platform, planned.first.targets, baseOf)
             if (on.isNotEmpty()) error(Strings.get(R.string.tf_err_autotune, on.joinToString("、") { tableName(w, it) }))
         }
-        val big = if (repo.guardFuse.value) xb.link.TuneGuard.bigChanges({ w.tune.definition(it) }, planned.first.targets, baseOf, limits) else emptyList()
+        val big = if (repo.guardFuse.value) xb.link.TuneGuard.bigChanges({ w.tune.definition(it) }, planned.first.targets, baseOf, limits, platform) else emptyList()
         val hash = xb.crypto.XbCrypto.sha256(bytes).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }.take(16)
         repo.log("Tuning: tune file ${name ?: "?"} ${xb.tune.TuneFileWrite.identity(tf)} sha256 $hash: ${planned.first.differing} tables differ, ${planned.first.skipped.size} skipped")
         return StockOffer(w, planned.first, fileTune, name ?: "tune", hash, learningActive = planned.second, fromFile = true, identity = xb.tune.TuneFileWrite.identity(tf), bigChanges = big)

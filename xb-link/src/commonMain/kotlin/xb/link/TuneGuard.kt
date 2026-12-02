@@ -30,6 +30,24 @@ object TuneGuard {
     private val fuel = Regex("(_VM($|_))|(FC_Factor)", RegexOption.IGNORE_CASE)
     private val afr = Regex("^D\\d?AFR", RegexOption.IGNORE_CASE)
 
+    /**
+     * Mini X／Super X（定義檔 S3）調校選單裡的表號（同 [xb.tune.CalItems]）：表名對不上規則時也照表號分類，保險絲不會漏掉。
+     * 其他平台的表號意思不同，只用表名。
+     */
+    private val S3_IGNITION = setOf(133, 967, 150)                       // 點火角度（MAP 1–3）
+    private val S3_FUEL = setOf(1, 4, 19, 21, 41, 1005, 1006, 1007)       // 油表、燃油調整、基礎燃油、加速燃油、溫度補償、啟動補償
+    private val S3_AFR = setOf(54, 966, 933)                             // 目標空燃比（MAP 1–3）
+
+    /** 依表號（S3）或表名分類。 */
+    fun kind(name: String, absId: Int, platform: EcuPlatform?): Kind {
+        if (platform == EcuPlatform.MINI_X || platform == EcuPlatform.SUPER_X) when (absId) {
+            in S3_IGNITION -> return Kind.IGNITION
+            in S3_AFR -> return Kind.AFR
+            in S3_FUEL -> return Kind.FUEL
+        }
+        return kind(name)
+    }
+
     /** 依表名分類（aRacer 定義檔的命名：D3SA_Base、D2Race_SA_Idle、D3Cyl1_VM、D2Cold_Cyl1_FC_FactorRide、D3AFR_1…）。 */
     fun kind(name: String): Kind = when {
         afr.containsMatchIn(name) -> Kind.AFR
@@ -53,8 +71,10 @@ object TuneGuard {
             }
         }
         if (limits == null || base == null || def.gain == 0f) return null
-        val k = kind(def.name)
+        val k = kind(def.name, absId, platform)
         if (k == Kind.OTHER) return null
+        // 單位是 % 的補償表（溫度補償、加速燃油…）值可能在 0 附近：用「少了幾個百分點」比，不用比例
+        val pointsUnit = def.unit.contains('%')
         for (r in rows.indices) for (c in rows[r].indices) {
             val b = base.getOrNull(r)?.getOrNull(c) ?: continue
             if (rows[r][c] == b) continue
@@ -63,7 +83,10 @@ object TuneGuard {
             when (k) {
                 Kind.IGNITION -> if (now - was > limits.ignitionUpDeg + 1e-9) return Refusal(BIG, "${def.name} [${r + 1},${c + 1}] ${fmt(was)}→${fmt(now)}°")
                 Kind.AFR -> if (now - was > limits.afrUp + 1e-9) return Refusal(BIG, "${def.name} [${r + 1},${c + 1}] ${fmt(was)}→${fmt(now)}")
-                Kind.FUEL -> if (was > 0 && (was - now) / was * 100 > limits.fuelDownPct + 1e-9) return Refusal(BIG, "${def.name} [${r + 1},${c + 1}] ${fmt(was)}→${fmt(now)}")
+                Kind.FUEL -> {
+                    val drop = if (pointsUnit) was - now else if (was > 0) (was - now) / was * 100 else 0.0
+                    if (drop > limits.fuelDownPct + 1e-9) return Refusal(BIG, "${def.name} [${r + 1},${c + 1}] ${fmt(was)}→${fmt(now)}")
+                }
                 Kind.OTHER -> Unit
             }
         }
@@ -71,10 +94,11 @@ object TuneGuard {
     }
 
     /** 整份比較（寫入調校檔前給使用者看）：每張要寫的表第一個超過保險絲的格子。 */
-    fun bigChanges(defs: (Int) -> TableDef?, targets: Map<Int, List<LongArray>>, base: (Int) -> List<LongArray>?, limits: Limits): List<Refusal> =
+    fun bigChanges(defs: (Int) -> TableDef?, targets: Map<Int, List<LongArray>>, base: (Int) -> List<LongArray>?, limits: Limits,
+                   platform: EcuPlatform? = null): List<Refusal> =
         targets.mapNotNull { (id, rows) ->
             val def = defs(id) ?: return@mapNotNull null
-            check(id, def, null, rows, base(id), autoTuneLock = false, limits = limits)
+            check(id, def, platform, rows, base(id), autoTuneLock = false, limits = limits)
         }
 
     /** 整份檔案會不會把學習開關打開。 */

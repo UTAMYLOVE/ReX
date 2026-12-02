@@ -21,6 +21,9 @@ ${tab("D3SA_Base", tinf(74))}
 ${tab("D3Cyl1_VM", tinf(1))}
 ${tab("D3AFR_1", tinf(54, gain = "10", max = "25.5"))}
 ${tab("D1Idle_Desir", tinf(84))}
+${tab("X_Spark_M1", tinf(133))}
+${tab("X_FuelAdj", tinf(4))}
+${tab("X_TempComp", tinf(41, max = "200").replace(",u,G,", ",%,G,"))}
 </Parameters></ECUControlFile>""")
 
     private fun d(id: Int) = defs.tables.getValue(id)
@@ -78,5 +81,17 @@ ${tab("D1Idle_Desir", tinf(84))}
         val big = TuneGuard.bigChanges({ d(it) }, targets, { base[it] }, L)
         assertEquals(1, big.size); assertNotNull(big.single().detail.takeIf { it.startsWith("D3SA_Base") })
         assertEquals(listOf(14), TuneGuard.turnsOnLearning(null, targets, { base[it] }))
+    }
+
+    @Test fun superXTablesAreFusedByNumberEvenWithOtherNames() {
+        val sx = rx.protocol.EcuPlatform.SUPER_X
+        assertEquals(TuneGuard.Kind.IGNITION, TuneGuard.kind("X_Spark_M1", 133, sx))
+        assertEquals(TuneGuard.Kind.OTHER, TuneGuard.kind("X_Spark_M1", 133, rx.protocol.EcuPlatform.SUPER_XX))
+        assertEquals(TuneGuard.BIG, TuneGuard.check(133, d(133), sx, one(30), one(20), true, L)?.code)
+        assertNull(TuneGuard.check(133, d(133), null, one(30), one(20), true, L))      // 別的平台：表名不像點火就不管
+        assertEquals(TuneGuard.BIG, TuneGuard.check(4, d(4), sx, one(80), one(100), true, L)?.code)
+        // 單位 % 的補償表用百分點比：10 → 5 只少 5 點，可以；10 → −1（存成 0）… 這裡用 30 → 15 少 15 點，擋
+        assertNull(TuneGuard.check(41, d(41), sx, one(5), one(10), true, L))
+        assertEquals(TuneGuard.BIG, TuneGuard.check(41, d(41), sx, one(15), one(30), true, L)?.code)
     }
 }
