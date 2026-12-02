@@ -43,7 +43,8 @@ object MapDefsBuilder {
             if ((sx != null && x == null) || (sy != null && y == null)) continue
             tables += linkedMapOf(
                 "id" to def.absId, "name" to def.name,
-                "title" to LANGS.mapNotNull { l -> labels.shortName(def.absId, l)?.let { l to it } }.toMap(),
+                // 定義檔沒有短名時用調校選單的項目名（[CalTitles]）
+                "title" to LANGS.mapNotNull { l -> (labels.shortName(def.absId, l) ?: CalTitles.of(def.absId, CalTitles.nodeOf(platform.definition), l))?.let { l to it } }.toMap(),
                 "group" to def.group,
                 "cols" to def.storedColumns, "rows" to def.storedRows, "bytes" to def.cellBytes,
                 "gain" to def.gain, "offset" to def.offset, "min" to def.min, "max" to def.max, "dec" to def.decimals, "unit" to def.unit,

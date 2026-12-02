@@ -100,12 +100,13 @@ fun MapScreen() {
             }
             TextButton(enabled = at < defs.tables.size - 1, onClick = { sel = defs.tables[at + 1].id }) { Text("›", fontSize = 20.sp) }
         }
+        TableInfo(null, io.github.xeno_hf.rex.TableGuide.of(t.id, t.name, io.github.xeno_hf.rex.TableGuide.platformOf(defs.platform)))
         Spacer(Modifier.height(6.dp))
         // 讀表不必先登入（唯讀，同 ReX 讀型號）；讀不到會顯示 ECU 的回覆
         MapTable(defs, t, state == SessionState.Streaming || (loggedIn && state !is SessionState.Idle && state !is SessionState.Stopped))
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.map_source, defs.mapType.ifEmpty { defs.platform }, defs.c?.toString() ?: "*", defs.tables.size), color = RxColors.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(stringResource(if (defs.app == "Yozakura") R.string.map_source_phone else R.string.map_source, defs.mapType.ifEmpty { defs.platform }, defs.c?.toString() ?: "*", defs.tables.size), color = RxColors.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = { pick() }) { Text(stringResource(R.string.map_import), fontSize = 12.sp) }
         }
         importErr?.let { Text(stringResource(R.string.map_import_bad, it), color = RxColors.danger, fontSize = 12.sp) }

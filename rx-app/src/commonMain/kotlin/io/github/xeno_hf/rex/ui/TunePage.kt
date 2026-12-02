@@ -388,7 +388,7 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
         }
     }
     if (def == null) { Text(stringResource(R.string.tune_no_tables), modifier = Modifier.padding(16.dp)); return }
-    val title = work.opened.labels.shortName(def.absId, lang) ?: def.name
+    val title = work.opened.labels.shortName(def.absId, lang) ?: io.github.xeno_hf.rex.CalTitles.of(def.absId, work.session.node, lang) ?: def.name
     val writable = work.live.writable(def.absId)
     val rows = tune.rows(def.absId)!!
 
@@ -433,6 +433,8 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
             TextButton(enabled = at in 0 until order.size - 1, onClick = { selTable = order[at + 1] }) { Text("›", fontSize = 20.sp) }
         }
         LiveBadge(states[def.absId], writable)
+        TableInfo(work.opened.labels.description(def.absId, lang),
+            io.github.xeno_hf.rex.TableGuide.of(def.absId, def.name, rx.protocol.EcuPlatform.ofNode(work.session.node)))
 
         // 格子（或開關、位元選項）
         val raw0 = rows[0][0]
@@ -717,6 +719,34 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
                     }
                 }
             }) { stock = null }
+        }
+    }
+}
+
+/**
+ * 夜櫻：「這張表在做什麼」——aRacer 定義檔自己的說明（有的話）加上夜櫻的白話說明（[io.github.xeno_hf.rex.TableGuide]）。
+ * 預設收起來，展開與否記在偏好設定裡（所有表共用）。兩個都沒有就不顯示。
+ */
+@Composable
+internal fun TableInfo(aracer: String?, guide: Int?) {
+    val repo = LocalRepo.current
+    val a = aracer?.trim()?.takeIf { it.isNotEmpty() }
+    if (a == null && guide == null) return
+    var open by remember { mutableStateOf(repo.platform.kv.getBoolean("tuneGuideOpen", true)) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text("ⓘ " + stringResource(R.string.guide_title) + if (open) "  ▴" else "  ▾", color = RxColors.brand, fontSize = 12.5.sp,
+            modifier = Modifier.clickable { open = !open; repo.platform.kv.putBoolean("tuneGuideOpen", open) }.padding(vertical = 4.dp))
+        if (open) Column(Modifier.fillMaxWidth().heightIn(max = 170.dp).background(RxColors.card, RoundedCornerShape(8.dp))
+            .border(1.dp, RxColors.line, RoundedCornerShape(8.dp)).verticalScroll(rememberScrollState()).padding(10.dp)) {
+            if (guide != null) {
+                Text(stringResource(R.string.guide_ours), color = RxColors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(guide), color = RxColors.text, fontSize = 12.5.sp, lineHeight = 18.sp)
+            }
+            if (a != null) {
+                if (guide != null) Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.guide_aracer), color = RxColors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(a, color = RxColors.text, fontSize = 12.5.sp, lineHeight = 18.sp)
+            }
         }
     }
 }
