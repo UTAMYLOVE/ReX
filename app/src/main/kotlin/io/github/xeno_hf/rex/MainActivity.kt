@@ -38,6 +38,60 @@ class MainActivity : ComponentActivity() {
         val locales = resources.configuration.locales
         Strings.setLanguage((0 until locales.size()).map { locales[it].toLanguageTag() })
         setContent { YozakuraApp(repo()) }
+        // 儀表模式：開關、插拔電源時重新套用
+        registerReceiver(powerReceiver, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_POWER_CONNECTED); addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+        })
+        lifecycleScope.launch { repo().dashMode.collect { applyDash(wake = false) } }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(powerReceiver) }
+        super.onDestroy()
+    }
+
+    private val powerReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            applyDash(wake = i.action == android.content.Intent.ACTION_POWER_CONNECTED)
+        }
+    }
+
+    private fun charging(): Boolean {
+        val st = registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        return (st?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+    }
+
+    /**
+     * 儀表模式（[Repo.dashMode]）：全螢幕、插著電才常亮＋最亮；拔電就放掉常亮，讓螢幕照系統的逾時自己關。
+     * [wake]＝剛插上電：把螢幕叫醒，蓋在（沒設密碼的）鎖定畫面上面。關掉儀表模式就全部還原。
+     */
+    private fun applyDash(wake: Boolean) {
+        val on = repo().dashMode.value
+        val plugged = on && charging()
+        val ctl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (on) {
+            ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } else ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) }
+        val lp = window.attributes
+        lp.screenBrightness = if (plugged) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = lp
+        if (on) {
+            if (plugged) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else repo().let { r -> r.platform.keepScreenOn(r.target.value != null && r.keepScreenOn) }
+        if (on && wake) runCatching {
+            val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            @Suppress("DEPRECATION")
+            pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "yozakura:dash").acquire(3000)
+            repo().autoConnectIfIdle()
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // 對話框關掉、從別的 App 回來：系統列會跑回來，再藏一次
+        if (hasFocus && repo().dashMode.value) applyDash(wake = false)
     }
 
     override fun onStart() {
@@ -59,6 +113,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         (application as io.github.xeno_hf.rex.RxApp).platform.activity = java.lang.ref.WeakReference(this)
         repo().let { r -> r.platform.keepScreenOn(r.target.value != null && r.keepScreenOn) }
+        if (repo().dashMode.value) applyDash(wake = false)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

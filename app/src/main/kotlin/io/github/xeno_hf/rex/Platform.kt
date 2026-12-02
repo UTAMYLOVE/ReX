@@ -214,8 +214,12 @@ class AndroidPlatform(private val app: Context) : Platform {
     /** 目前在前景的 Activity（螢幕常亮要用）。 */
     var activity: java.lang.ref.WeakReference<android.app.Activity>? = null
 
+    /** 儀表模式開著時，螢幕常亮由 MainActivity 依有沒有插電決定，這裡不管。 */
+    var dashMode: () -> Boolean = { false }
+
     override fun keepScreenOn(on: Boolean) {
         val a = activity?.get() ?: return
+        if (dashMode()) return
         a.runOnUiThread {
             if (on) a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

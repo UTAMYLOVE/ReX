@@ -27,6 +27,7 @@ class RxApp : Application() {
         super.onCreate()
         platform = AndroidPlatform(this)
         repo = Repo(platform)
+        platform.dashMode = { repo.dashMode.value }
         repo.loadRegistry()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(RxService.CHANNEL, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW)

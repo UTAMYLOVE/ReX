@@ -304,6 +304,12 @@ class Repo(val platform: Platform) {
     /** 熱車模式：引擎還沒熱時，把紅區和爆閃轉速暫時壓低。 */
     val warmMode = MutableStateFlow(prefs.getBoolean("warmMode", true))
     fun setWarmMode(v: Boolean) { warmMode.value = v; prefs.putBoolean("warmMode", v) }
+    /**
+     * 夜櫻儀表模式（舊手機固定在車上當副儀表）：全螢幕；插著電（發動）才螢幕常亮、亮度拉到最高，
+     * 拔電（熄火）就讓螢幕照系統的時間自己關；再插電時把螢幕叫醒。Android 那邊做（MainActivity）。
+     */
+    val dashMode = MutableStateFlow(prefs.getBoolean("dashMode", false))
+    fun setDashMode(v: Boolean) { dashMode.value = v; prefs.putBoolean("dashMode", v) }
     /** 先慢閃：比爆閃轉速低幾轉就開始慢閃；0＝關。 */
     val flashPre = MutableStateFlow(prefs.getInt("flashPre", 500))
     fun setFlashPre(v: Int) { flashPre.value = v; prefs.putInt("flashPre", v) }

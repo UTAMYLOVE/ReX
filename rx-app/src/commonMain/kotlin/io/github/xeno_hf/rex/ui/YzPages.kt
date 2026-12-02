@@ -378,6 +378,9 @@ private fun YzMonitorSettings() {
         val warm by repo.warmMode.collectAsState()
         YzSwitchRow(stringResource(R.string.set_warm), warm, divider = true) { repo.setWarmMode(it) }
         YzHint(stringResource(R.string.set_warm_hint))
+        val dash by repo.dashMode.collectAsState()
+        YzSwitchRow(stringResource(R.string.set_dashmode), dash, divider = true) { repo.setDashMode(it) }
+        YzHint(stringResource(R.string.set_dashmode_hint))
         YzHint(stringResource(R.string.set_tiles_hint))
     }
 }
