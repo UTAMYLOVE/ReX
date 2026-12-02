@@ -235,26 +235,19 @@ fun DrawScope.ledRing(
         val da = 2f / ((r1 + r2) / 2) * 180f / PI.toFloat()
         drawPath(sectorPath(cx, cy, r1 - 3, r2 + 3, a2 - da, a2), Color.White)
     }
-    // 熱車小藍條（BMW 那種）：引擎還沒熱時，燈環外緣從「現在建議的上限」到「正常上限」畫一段藍色，
-    // 起點一條短藍線標出上限；引擎越熱藍條越短，熱了就消失
+    // 熱車小藍條（BMW 那種）：引擎還沒熱時，燈環上從「現在建議的上限」到「正常上限」那幾格直接亮藍色；
+    // 引擎越熱藍格越少，熱了就消失。轉速衝進藍區時，已經亮的格子照平常的顏色（和爆閃）畫
     d.warm?.let { (limit, normal) ->
         if (d.connected && normal > limit) {
             val a1 = RevScale.ang(limit.toDouble()); val a2 = RevScale.ang(normal.toDouble())
-            val big = r2 > 100f
-            // 還沒亮的燈格在藍區裡整格染藍（一眼看得出哪一段現在不要進去）
             for (n in 1..Inst.SEGS) {
                 if (n <= lit) continue
                 val s1 = maxOf(135 + (n - 1) * Inst.PITCH + gapDeg / 2, a1); val s2 = minOf(135 + n * Inst.PITCH - gapDeg / 2, a2)
-                if (s2 > s1) drawPath(sectorPath(cx, cy, r1, r2, s1, s2), Inst.cold.copy(alpha = .42f))
+                if (s2 <= s1) continue
+                val p = sectorPath(cx, cy, r1, r2, s1, s2)
+                if (glowOn) glow(p, Inst.cold, 3f, .22f)
+                drawPath(p, Inst.cold)
             }
-            // 外緣一條粗藍條＋光暈，起點一條長藍線標出現在的上限
-            val w = if (big) 6.5f else 3f
-            val rr = r2 + w / 2 - (if (big) 1f else .5f)
-            drawArc(Inst.cold.copy(alpha = .30f), a1, a2 - a1, false, Offset(cx - rr, cy - rr), Size(2 * rr, 2 * rr), style = Stroke(w * 2.4f))
-            drawArc(Inst.cold, a1, a2 - a1, false, Offset(cx - rr, cy - rr), Size(2 * rr, 2 * rr), style = Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            val t1 = r1 - (if (big) 12f else 4f); val t2 = rr + w / 2
-            drawLine(Inst.cold.copy(alpha = .35f), pt(cx, cy, t1, a1), pt(cx, cy, t2, a1), strokeWidth = if (big) 11f else 5f)
-            drawLine(Inst.cold, pt(cx, cy, t1, a1), pt(cx, cy, t2, a1), strokeWidth = if (big) 5f else 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
     // 最近 3 秒的最高轉速
