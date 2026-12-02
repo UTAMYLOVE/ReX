@@ -346,6 +346,9 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
     // 夜櫻：準星跟隨（選取跟著引擎目前的格子走）、改軸模式、比較檔案
     var track by remember { mutableStateOf(repo.platform.kv.getBoolean("tuneTrack", false)) }
     var axisMode by remember(selTable) { mutableStateOf(false) }
+    // 收起來的工具：「⋯」更多編輯工具、「檔案」整份的動作（存檔、還原、寫入調校檔、原廠、結束）
+    var more by remember { mutableStateOf(false) }
+    var fileOpen by remember { mutableStateOf(false) }
     val cmp = cmpNow
     // 改軸要先確認（軸是好幾張表共用的）：等確認的那一筆
     var pendingAxis by remember(work, def?.absId) { mutableStateOf<AxisEdit?>(null) }
@@ -485,9 +488,10 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
         }
         Text(msg ?: selText.ifEmpty { if (axisMode) Strings.get(R.string.tune_axis_pick) else "" }, color = if (msg != null) RxColors.text else RxColors.muted, fontSize = 11.5.sp, maxLines = 2)
 
-        // 工具列（照 XTune 油圖頁）
-        if (!(def.adjustDisabled && def.kind == TableKind.D1) && def.gain != 0f) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // 工具列：常用的一排（照 XTune 油圖頁），其他收進「⋯」和「檔案」——格子才大
+        val toolsOk = !(def.adjustDisabled && def.kind == TableKind.D1) && def.gain != 0f
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (toolsOk) {
                 // 步進：直接打數字（每張表各自記住，同 XTune），－／＋ 加減這麼多
                 // 改軸模式下 ± 用軸自己的步進（軸表的 slew；轉速軸 1 格的步進跟油表不同）
                 val axStep = sel.axis?.let { a -> ((if (a == 'x') tune.axisX(def) else tune.axisY(def)) as? AxisLookup.Found)?.axis?.sourceTable?.let { tune.definition(it)?.slew?.toDouble() } }?.takeIf { it > 0 }
@@ -496,49 +500,91 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
                 StepField(stepKey, fmtNum(step)) { v -> repo.platform.kv.putString(stepKey, v.toString()); tuning.revision.value++ }
                 Tool("＋", writable) { applyOp("＋" + fmtNum(st), AdjustOp.Add, st) }
                 Tool("×", writable) { dialogFor = def.absId to sel; valueDialog = "mul" }
-                Tool("÷", writable) { dialogFor = def.absId to sel; valueDialog = "div" }
                 Tool("＝", writable) { dialogFor = def.absId to sel; valueDialog = "set" }
-                if (def.kind != TableKind.D1) {
-                    Tool("SMOOTH", writable && sel.axis == null) { edit("SMOOTH") { tune.smooth(def.absId, sel.cells()) } }
-                    Tool("LINEAR", writable && sel.axis == null) { edit("LINEAR") { tune.linear(def.absId, sel.cells()) } }
-                    Tool(stringResource(R.string.tune_range), true, on = range) { range = !range }
+                if (def.kind != TableKind.D1) Tool(stringResource(R.string.tune_range), true, on = range) { range = !range }
+            }
+            // 復原不知道會動到哪張：有任何一張鎖著（清除命令等重讀、全寫中）就不給按；按下那一刻再確認一次（改 Tune 之前）
+            // 只能用給的表時（功能專頁）：下一步復原要改的不是這幾張表，就不在這裡復原（到「全部表」去），不然功能專頁上會改到、送出頁外的表
+            // 鈕不因為「下一步是別的表」而停用：按了才看得到為什麼不能在這裡復原（下面的提示）
+            Tool(stringResource(R.string.tune_undo), tune.canUndo && held.isEmpty() && !work.live.editLocked(null)) {
+                // 改 Tune 之前確認：有表鎖著（不知道會動到哪張）、或這一步要改的表現在不能寫（被拒、鎖著、全寫中、讀不到）就不復原——
+                // 否則畫面換回去了卻不會送（例如把 ECU 拒絕的值帶回編輯器，之後存檔會存進去）
+                val target = tune.undoTarget
+                msg = when {
+                    !xb.calui.embeddedUndo(target, order, restricted) -> Strings.get(R.string.tune_undo_other)
+                    work.live.editLocked(null) -> Strings.get(R.string.tune_locked)
+                    target != null && !work.live.writable(target) -> Strings.get(R.string.tune_undo_blocked)
+                    else -> tune.undo()?.let { id -> tuning.edited(id); Strings.get(R.string.tune_undone) } ?: msg
                 }
             }
-            // 夜櫻：XB 桌面版有、手機原本沒有的工具
+            Tool("⋯", true, on = more) { more = !more; if (more) fileOpen = false }
+            if (ids == null) Tool(stringResource(R.string.tune_file), true, on = fileOpen) { fileOpen = !fileOpen; if (fileOpen) more = false }
+        }
+        if (more) {
             Spacer(Modifier.height(4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Tool(stringResource(R.string.tune_revert), writable && tune.isModified(def.absId)) {
-                    if (!work.live.writable(def.absId)) msg = Strings.get(R.string.tune_locked)
-                    else if (!tune.isModified(def.absId)) msg = Strings.get(R.string.tune_not_modified)
-                    else { tune.revert(def.absId); tuning.edited(def.absId); msg = Strings.get(R.string.tune_reverted) }
-                }
-                if (def.kind != TableKind.D1) {
-                    Tool(stringResource(R.string.tune_copy), sel.axis == null) {
-                        val cur = tune.rows(def.absId)!!
-                        if (sel.bottom < cur.size && sel.right < cur[0].size) {
-                            tuning.clip = Array(sel.bottom - sel.top + 1) { i -> DoubleArray(sel.right - sel.left + 1) { j -> Convert.rawToPhysical(def, cur[sel.top + i][sel.left + j]) } }
-                            msg = Strings.get(R.string.tune_copied, sel.bottom - sel.top + 1, sel.right - sel.left + 1)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (toolsOk) {
+                    Tool("÷", writable) { dialogFor = def.absId to sel; valueDialog = "div" }
+                    if (def.kind != TableKind.D1) {
+                        Tool("SMOOTH", writable && sel.axis == null) { edit("SMOOTH") { tune.smooth(def.absId, sel.cells()) } }
+                        Tool("LINEAR", writable && sel.axis == null) { edit("LINEAR") { tune.linear(def.absId, sel.cells()) } }
+                    }
+                    Tool(stringResource(R.string.tune_revert), writable && tune.isModified(def.absId)) {
+                        if (!work.live.writable(def.absId)) msg = Strings.get(R.string.tune_locked)
+                        else if (!tune.isModified(def.absId)) msg = Strings.get(R.string.tune_not_modified)
+                        else { tune.revert(def.absId); tuning.edited(def.absId); msg = Strings.get(R.string.tune_reverted) }
+                    }
+                    if (def.kind != TableKind.D1) {
+                        Tool(stringResource(R.string.tune_copy), sel.axis == null) {
+                            val cur = tune.rows(def.absId)!!
+                            if (sel.bottom < cur.size && sel.right < cur[0].size) {
+                                tuning.clip = Array(sel.bottom - sel.top + 1) { i -> DoubleArray(sel.right - sel.left + 1) { j -> Convert.rawToPhysical(def, cur[sel.top + i][sel.left + j]) } }
+                                msg = Strings.get(R.string.tune_copied, sel.bottom - sel.top + 1, sel.right - sel.left + 1)
+                            }
+                        }
+                        Tool(stringResource(R.string.tune_paste), writable && sel.axis == null && tuning.clip != null) {
+                            val c = tuning.clip ?: return@Tool
+                            val nr = minOf(tune.effectiveRows(def), def.storedRows); val nc = minOf(tune.effectiveColumns(def), def.storedColumns)
+                            // 複製一格、選了一片：整片填同一個值；否則從選取的左上角貼整塊
+                            val values = if (c.size == 1 && c[0].size == 1) sel.cells().associateWith { c[0][0] }
+                                else if (sel.top + c.size > nr || sel.left + c[0].size > nc) null
+                                else c.indices.flatMap { i -> c[i].indices.map { j -> Cell(sel.top + i, sel.left + j) to c[i][j] } }.toMap()
+                            if (values == null) msg = Strings.get(R.string.tune_paste_out, c.size, c[0].size)
+                            else edit(Strings.get(R.string.tune_paste)) { tune.setValues(def.absId, values) }
+                        }
+                        Tool(stringResource(R.string.tune_track), true, on = track) { track = !track; repo.platform.kv.putBoolean("tuneTrack", track) }
+                        Tool(stringResource(R.string.tune_axis_mode), true, on = axisMode) {
+                            axisMode = !axisMode
+                            if (!axisMode && sel.axis != null) sel = Sel(0, 0, 0, 0)
+                            msg = if (axisMode) Strings.get(R.string.tune_axis_pick) else null
                         }
                     }
-                    Tool(stringResource(R.string.tune_paste), writable && sel.axis == null && tuning.clip != null) {
-                        val c = tuning.clip ?: return@Tool
-                        val nr = minOf(tune.effectiveRows(def), def.storedRows); val nc = minOf(tune.effectiveColumns(def), def.storedColumns)
-                        // 複製一格、選了一片：整片填同一個值；否則從選取的左上角貼整塊
-                        val values = if (c.size == 1 && c[0].size == 1) sel.cells().associateWith { c[0][0] }
-                            else if (sel.top + c.size > nr || sel.left + c[0].size > nc) null
-                            else c.indices.flatMap { i -> c[i].indices.map { j -> Cell(sel.top + i, sel.left + j) to c[i][j] } }.toMap()
-                        if (values == null) msg = Strings.get(R.string.tune_paste_out, c.size, c[0].size)
-                        else edit(Strings.get(R.string.tune_paste)) { tune.setValues(def.absId, values) }
-                    }
-                    Tool(stringResource(R.string.tune_track), true, on = track) { track = !track; repo.platform.kv.putBoolean("tuneTrack", track) }
-                    Tool(stringResource(R.string.tune_axis_mode), true, on = axisMode) {
-                        axisMode = !axisMode
-                        if (!axisMode && sel.axis != null) sel = Sel(0, 0, 0, 0)
-                        msg = if (axisMode) Strings.get(R.string.tune_axis_pick) else null
+                    if (cmp == null) Tool(stringResource(R.string.tune_compare), true) { pickCompare() }
+                }
+                Tool(stringResource(R.string.tune_read_all), writable || def.absId in held) {
+                    scope.launch {
+                        msg = runCatching { tuning.readTable(def.absId) }.fold(
+                            { ch -> Strings.get(if (ch) R.string.tune_read_changed else R.string.tune_read_same) },
+                            { Strings.get(R.string.tune_read_failed, it.message ?: "") })
                     }
                 }
-                if (cmp == null) Tool(stringResource(R.string.tune_compare), true) { pickCompare() }
+                Tool(stringResource(R.string.tune_write_all), writable) {
+                    scope.launch {
+                        // 照這次全寫的結果說（不是事後的畫面狀態）
+                        msg = when (val st = tuning.writeTable(def.absId)) {
+                            LiveTuning.TableState.Synced -> Strings.get(R.string.tune_write_sent)
+                            is LiveTuning.TableState.Mismatch -> Strings.get(if (st.editorUpdated) R.string.tune_write_differs else R.string.tune_write_differs_kept, st.cells)
+                            null, LiveTuning.TableState.Pending -> Strings.get(R.string.tune_write_not_sent)
+                            else -> Strings.get(R.string.tune_write_failed, st.toString())
+                        }
+                    }
+                }
+                if (item == null && ids == null) Tool(stringResource(if (showAll) R.string.tune_hide_advanced else R.string.tune_show_advanced), true) {
+                    showAll = !showAll; repo.platform.kv.putBoolean("tuneShowAll", showAll)
+                }
             }
+        }
+        if (toolsOk) {
             cmp?.let { c ->
                 Spacer(Modifier.height(4.dp))
                 Text(Strings.get(R.string.tune_compare_on, c.name, diffIds?.size ?: 0), color = RxColors.accent, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -555,45 +601,9 @@ internal fun TablesEditor(work: Tuning.Work, item: CalItems.Item?, onBack: (() -
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // 復原不知道會動到哪張：有任何一張鎖著（清除命令等重讀、全寫中）就不給按；按下那一刻再確認一次（改 Tune 之前）
-            // 只能用給的表時（功能專頁）：下一步復原要改的不是這幾張表，就不在這裡復原（到「全部表」去），不然功能專頁上會改到、送出頁外的表
-            // 鈕不因為「下一步是別的表」而停用：按了才看得到為什麼不能在這裡復原（下面的提示）
-            Tool(stringResource(R.string.tune_undo), tune.canUndo && held.isEmpty() && !work.live.editLocked(null)) {
-                // 改 Tune 之前確認：有表鎖著（不知道會動到哪張）、或這一步要改的表現在不能寫（被拒、鎖著、全寫中、讀不到）就不復原——
-                // 否則畫面換回去了卻不會送（例如把 ECU 拒絕的值帶回編輯器，之後存檔會存進去）
-                val target = tune.undoTarget
-                msg = when {
-                    !xb.calui.embeddedUndo(target, order, restricted) -> Strings.get(R.string.tune_undo_other)
-                    work.live.editLocked(null) -> Strings.get(R.string.tune_locked)
-                    target != null && !work.live.writable(target) -> Strings.get(R.string.tune_undo_blocked)
-                    else -> tune.undo()?.let { id -> tuning.edited(id); Strings.get(R.string.tune_undone) } ?: msg
-                }
-            }
-            Tool(stringResource(R.string.tune_read_all), writable || def.absId in held) {
-                scope.launch {
-                    msg = runCatching { tuning.readTable(def.absId) }.fold(
-                        { ch -> Strings.get(if (ch) R.string.tune_read_changed else R.string.tune_read_same) },
-                        { Strings.get(R.string.tune_read_failed, it.message ?: "") })
-                }
-            }
-            Tool(stringResource(R.string.tune_write_all), writable) {
-                scope.launch {
-                    // 照這次全寫的結果說（不是事後的畫面狀態）
-                    msg = when (val st = tuning.writeTable(def.absId)) {
-                        LiveTuning.TableState.Synced -> Strings.get(R.string.tune_write_sent)
-                        is LiveTuning.TableState.Mismatch -> Strings.get(if (st.editorUpdated) R.string.tune_write_differs else R.string.tune_write_differs_kept, st.cells)
-                        null, LiveTuning.TableState.Pending -> Strings.get(R.string.tune_write_not_sent)
-                        else -> Strings.get(R.string.tune_write_failed, st.toString())
-                    }
-                }
-            }
-            if (item == null && ids == null) Tool(stringResource(if (showAll) R.string.tune_hide_advanced else R.string.tune_show_advanced), true) {
-                showAll = !showAll; repo.platform.kv.putBoolean("tuneShowAll", showAll)
-            }
-            // 嵌在功能專頁裡的表格只管這幾張表；還原整份、結束調校留在「全部表」
-            if (ids == null) {
+        if (fileOpen && ids == null) {
+            Spacer(Modifier.height(4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Tool(stringResource(R.string.tune_save), true) {
                     scope.launch {
                         msg = try {
@@ -732,7 +742,7 @@ internal fun TableInfo(aracer: String?, guide: Int?) {
     val repo = LocalRepo.current
     val a = aracer?.trim()?.takeIf { it.isNotEmpty() }
     if (a == null && guide == null) return
-    var open by remember { mutableStateOf(repo.platform.kv.getBoolean("tuneGuideOpen", true)) }
+    var open by remember { mutableStateOf(repo.platform.kv.getBoolean("tuneGuideOpen", false)) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
         Text("ⓘ " + stringResource(R.string.guide_title) + if (open) "  ▴" else "  ▾", color = RxColors.brand, fontSize = 12.5.sp,
             modifier = Modifier.clickable { open = !open; repo.platform.kv.putBoolean("tuneGuideOpen", open) }.padding(vertical = 4.dp))
@@ -790,7 +800,13 @@ private fun TuneGrid(tune: Tune, def: TableDef, rev: Int, sel: Sel, other: List<
     LaunchedEffect(track, tx, ty) {
         if (track && (tx != null || ty != null)) { val r = ty ?: 0; val c = tx ?: 0; if (sel != Sel(r, c, r, c)) onSelect(Sel(r, c, r, c)) }
     }
-    val cw = 50.dp; val ch = 28.dp; val head = 48.dp
+    // 夜櫻：格子依畫面放大——欄少就撐滿寬度、列少就撐滿高度（最小 44×30 dp，太多欄才左右捲）
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val head = 46.dp
+    val hasHead = ax != null || nx > 1
+    val cw = ((maxWidth - head) / nx.coerceAtLeast(1)).coerceIn(44.dp, 84.dp)
+    val ch = (maxHeight / (ny + (if (hasHead) 1 else 0)).coerceAtLeast(1)).coerceIn(30.dp, 52.dp)
+    val fs = if (cw >= 60.dp && ch >= 36.dp) 14.sp else if (cw >= 50.dp) 12.5.sp else 11.5.sp
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
         Box {
             Column {
@@ -798,7 +814,7 @@ private fun TuneGrid(tune: Tune, def: TableDef, rev: Int, sel: Sel, other: List<
                     Box(Modifier.size(head, ch))
                     for (x in 0 until nx) {
                         val on = sel.axis == 'x' && x in sel.left..sel.right
-                        GridCell(ax?.values?.getOrNull(x)?.let(::fmtAxis) ?: "${x + 1}", cw, ch, if (on) RxColors.brand else RxColors.card, if (on) Color.White else RxColors.muted, bold = px?.nearest == x) {
+                        GridCell(ax?.values?.getOrNull(x)?.let(::fmtAxis) ?: "${x + 1}", cw, ch, if (on) RxColors.brand else RxColors.card, if (on) Color.White else RxColors.muted, bold = px?.nearest == x, fs = fs) {
                             onAxis?.invoke('x', x) ?: onSelect(Sel(0, x, ny - 1, x))
                         }
                     }
@@ -806,7 +822,7 @@ private fun TuneGrid(tune: Tune, def: TableDef, rev: Int, sel: Sel, other: List<
                 for (y in 0 until ny) Row {
                     if (ay != null || ny > 1) {
                         val on = sel.axis == 'y' && y in sel.top..sel.bottom
-                        GridCell(ay?.values?.getOrNull(y)?.let(::fmtAxis) ?: "${y + 1}", head, ch, if (on) RxColors.brand else RxColors.card, if (on) Color.White else RxColors.muted, bold = py?.nearest == y) {
+                        GridCell(ay?.values?.getOrNull(y)?.let(::fmtAxis) ?: "${y + 1}", head, ch, if (on) RxColors.brand else RxColors.card, if (on) Color.White else RxColors.muted, bold = py?.nearest == y, fs = fs) {
                             onAxis?.invoke('y', y) ?: onSelect(Sel(y, 0, y, nx - 1))
                         }
                     }
@@ -816,7 +832,7 @@ private fun TuneGrid(tune: Tune, def: TableDef, rev: Int, sel: Sel, other: List<
                         val selected = sel.has(y, x)
                         val differs = other != null && other.getOrNull(y)?.getOrNull(x)?.let { it != rows[y][x] } == true
                         GridCell(cellText(def, rows[y][x]), cw, ch, if (selected) RxColors.brand else heat(f), if (selected) Color.White else RxColors.text,
-                            bold = mod, outline = (px != null || py != null) && (px == null || px.nearest == x) && (py == null || py.nearest == y), mark = differs) { onTap(y, x) }
+                            bold = mod, outline = (px != null || py != null) && (px == null || px.nearest == x) && (py == null || py.nearest == y), mark = differs, fs = fs) { onTap(y, x) }
                     }
                 }
             }
@@ -833,14 +849,16 @@ private fun TuneGrid(tune: Tune, def: TableDef, rev: Int, sel: Sel, other: List<
         }
     }
 }
+}
 
 @Composable
-private fun GridCell(text: String, w: Dp, h: Dp, bg: Color, fg: Color, bold: Boolean = false, outline: Boolean = false, mark: Boolean = false, onClick: () -> Unit) {
+private fun GridCell(text: String, w: Dp, h: Dp, bg: Color, fg: Color, bold: Boolean = false, outline: Boolean = false, mark: Boolean = false,
+                     fs: androidx.compose.ui.unit.TextUnit = 11.sp, onClick: () -> Unit) {
     Box(
         Modifier.size(w, h).background(bg).border(if (outline) 2.dp else 0.5.dp, if (outline) Color(0xFFFF3B30) else RxColors.line).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 11.sp, fontFamily = Digits, color = fg, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+        Text(text, fontSize = fs, fontFamily = Digits, color = fg, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
         // 比較中：跟對方檔案不同的格子，右上角一個小三角
         if (mark) Canvas(Modifier.matchParentSize()) {
             val k = 7.dp.toPx()
@@ -854,7 +872,7 @@ private fun Tool(label: String, enabled: Boolean, on: Boolean = false, onClick: 
     val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier.background(if (on) RxColors.brand else RxColors.card, shape).border(1.dp, RxColors.line, shape)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, fontSize = 13.sp, fontFamily = Digits, color = if (!enabled) RxColors.muted else if (on) Color.White else RxColors.text, maxLines = 1)
@@ -880,7 +898,7 @@ private fun StepField(key: String, value: String, onValue: (Double) -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = androidx.compose.ui.text.TextStyle(color = RxColors.text, fontSize = 14.sp, fontFamily = Digits),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(RxColors.brand),
-            modifier = Modifier.width(56.dp),
+            modifier = Modifier.width(44.dp),
         )
     }
 }

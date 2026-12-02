@@ -658,4 +658,5 @@
     <string name="guide_idle">怠速转速：没催油门时引擎维持的转速。太低容易熄火、发电不够（电压掉）；太高比较耗油，离合器可能会拖车。\n建议：一次小幅调整 50–100 转。</string>
     <string name="guide_learn">自动调校（学习）开关：打开后 ECU 会依含氧感知器自己改油量表。\n⚠️ 含氧感知器拆掉、坏掉或读数不准时千万不要打开：ECU 会学错，可能把油量表改稀。夜樱预设会挡住「从关改成开」（调校保护里的自动调校锁）。</string>
     <string name="guide_closed_loop">闭回路修正：ECU 依含氧感知器即时微调油量，让空燃比接近目标。\n⚠️ 要有正常运作的含氧感知器（窄域或宽域）才有意义；感知器拆掉时打开，ECU 会照错的读数修油，可能修稀。</string>
+    <string name="tune_file">档案</string>
 </resources>

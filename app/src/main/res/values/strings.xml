@@ -674,4 +674,5 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="guide_idle">Idle rpm: the speed the engine holds with the throttle closed. Too low: stalls and weak charging (voltage drops). Too high: uses more fuel and the clutch may drag.\nTip: adjust in small steps of 50–100 rpm.</string>
     <string name="guide_learn">Auto-tune (learning) switch: when on, the ECU rewrites the fuel table by itself from the oxygen sensor.\n⚠️ Never turn it on if the oxygen sensor is removed, broken or reading wrong: the ECU will learn the wrong thing and may make the fuel table leaner. 夜櫻 blocks switching it from off to on by default (the auto-tune lock under Tuning protection).</string>
     <string name="guide_closed_loop">Closed-loop correction: the ECU trims fuel in real time from the oxygen sensor to hold the target AFR.\n⚠️ It only makes sense with a working oxygen sensor (narrowband or wideband). With the sensor removed, the ECU trims from a false reading and may make it leaner.</string>
+    <string name="tune_file">File</string>
 </resources>
