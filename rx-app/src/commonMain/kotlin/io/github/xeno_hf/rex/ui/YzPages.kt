@@ -139,6 +139,7 @@ internal fun YzPassChip(label: String, level: rx.session.EngineHealth.Level) {
 
 private fun areaLabel(a: rx.session.EngineHealth.Area): Int? = when (a) {
     rx.session.EngineHealth.Area.COOLING -> R.string.health_a_cooling
+    rx.session.EngineHealth.Area.WARMUP -> R.string.health_a_warmup
     rx.session.EngineHealth.Area.FUEL -> R.string.health_a_fuel
     rx.session.EngineHealth.Area.ELECTRICAL -> R.string.health_a_electrical
     rx.session.EngineHealth.Area.IGNITION -> R.string.health_a_ignition

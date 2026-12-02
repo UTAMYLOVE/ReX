@@ -41,11 +41,13 @@ class EngineDigestTest {
     @Test fun includesEngineDataAndNotSpeedOrLocation() {
         val d = EngineDigest.build(ride())
         // 引擎數據有進去
-        for (s in listOf("轉速", "點火角度", "噴油時間", "歧管壓力", "原廠含氧感知器電壓", "各工況", "全油門", "轉速分布", "暖車", "怠速", "曲軸訊號遺失：這趟增加 3 次", "MAP 2", "P0117")) {
+        for (s in listOf("轉速", "點火角度", "噴油時間", "歧管壓力", "原廠含氧感知器電壓", "各工況", "全油門", "轉速分布", "暖車", "怠速", "雙噴嘴：這份紀錄沒有錄第二噴嘴", "MAP 2", "P0117")) {
             assertTrue(s in d, "missing '$s' in:\n$d")
         }
         // 沒裝 AF2：要說沒有，不能拿 0 去算
-        assertTrue("寬頻空燃比（AF2）" in d.substringAfter("紀錄裡沒有或讀數無效"), d)
+        assertTrue("寬頻空燃比機（AF2／AF3）：沒有" in d, d)
+        // 怠速、曲軸訊號在健檢的關鍵數值裡（同一套算法），這裡不重複；ISC 這種意義不明的數值不給
+        for (x in listOf("曲軸訊號遺失", "ISC", "標準差")) assertFalse(x in d, "should not mention '$x':\n$d")
         // 車速、GPS、狀態旗標不能出現
         for (s in listOf("Vehicle_Speed", "車速", "km/h", "77.0", "GPS", "25.04", "121.53", "MILReq")) assertFalse(s in d, "leaked '$s' in:\n$d")
         // 篇幅要合理（AI 按字數計費）

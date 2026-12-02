@@ -659,4 +659,9 @@
     <string name="guide_learn">自动调校（学习）开关：打开后 ECU 会依含氧感知器自己改油量表。\n⚠️ 含氧感知器拆掉、坏掉或读数不准时千万不要打开：ECU 会学错，可能把油量表改稀。夜樱预设会挡住「从关改成开」（调校保护里的自动调校锁）。</string>
     <string name="guide_closed_loop">闭回路修正：ECU 依含氧感知器即时微调油量，让空燃比接近目标。\n⚠️ 要有正常运作的含氧感知器（窄域或宽域）才有意义；感知器拆掉时打开，ECU 会照错的读数修油，可能修稀。</string>
     <string name="tune_file">档案</string>
+    <string name="health_a_warmup">热车</string>
+    <string name="health_m_cold_rev">冷车拉转</string>
+    <string name="health_f_cold_rev">引擎还没热就拉高转：超过热车建议转速共 %1$s 秒，最严重是水温 %3$s °C 时拉到 %2$s 转。冷车时机油还没到位、活塞和汽缸的间隙还没到正常，改装引擎最容易在这时候磨损、拉缸。建议等水温到 70 °C 再拉高转。</string>
+    <string name="health_f_no_o2">含氧感知器没有讯号（电压一直在 %1$s mV 左右、燃油修正一直是 0）。感知器拆掉或没启用时这是正常的；代表这份纪录看不出混合比偏浓或偏稀，要装宽频空燃比机（AF2／AF3）才看得到。</string>
+    <string name="health_f_cold_rev_near">水温 %2$s °C 时就拉到 %1$s 转，差一点才完全热（70 °C）。问题不大，再等一下会更保护引擎。</string>
 </resources>

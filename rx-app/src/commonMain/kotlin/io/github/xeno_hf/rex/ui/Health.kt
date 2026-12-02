@@ -200,6 +200,7 @@ private fun levelLabel(l: Level): Int = when (l) {
 
 private fun areaLabel(a: Area): Int = when (a) {
     Area.COOLING -> R.string.health_a_cooling
+    Area.WARMUP -> R.string.health_a_warmup
     Area.FUEL -> R.string.health_a_fuel
     Area.ELECTRICAL -> R.string.health_a_electrical
     Area.IDLE -> R.string.health_a_idle
@@ -209,6 +210,7 @@ private fun areaLabel(a: Area): Int = when (a) {
 
 private fun metricLabel(key: String): Int? = when (key) {
     "t_eng_max" -> R.string.health_m_t_eng_max
+    "cold_rev" -> R.string.health_m_cold_rev
     "volt_charge" -> R.string.health_m_volt_charge
     "afr_dev" -> R.string.health_m_afr_dev
     "afr_wot" -> R.string.health_m_afr_wot
@@ -232,6 +234,9 @@ private fun findingText(code: String): Int? = when (code) {
     "temp_danger" -> R.string.health_f_temp_danger
     "temp_cold" -> R.string.health_f_temp_cold
     "overheat_flag" -> R.string.health_f_overheat_flag
+    "cold_rev" -> R.string.health_f_cold_rev
+    "cold_rev_near" -> R.string.health_f_cold_rev_near
+    "no_o2" -> R.string.health_f_no_o2
     "volt_low_warn" -> R.string.health_f_volt_low_warn
     "volt_low_danger" -> R.string.health_f_volt_low_danger
     "volt_high_warn" -> R.string.health_f_volt_high_warn

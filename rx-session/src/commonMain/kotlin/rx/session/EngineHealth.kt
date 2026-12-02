@@ -15,7 +15,7 @@ import kotlin.math.sqrt
  */
 object EngineHealth {
     enum class Level { OK, INFO, WARN, DANGER }
-    enum class Area { COOLING, FUEL, ELECTRICAL, IDLE, IGNITION, FAULTS }
+    enum class Area { COOLING, WARMUP, FUEL, ELECTRICAL, IDLE, IGNITION, FAULTS }
 
     /** 一條發現。[code] 對應介面字串 health_f_<code>；[args] 依序填進字串。 */
     data class Finding(val area: Area, val level: Level, val code: String, val args: List<String> = emptyList())
@@ -37,7 +37,14 @@ object EngineHealth {
         val metrics: List<Metric>,
         /** 走勢小圖：通道名 → 等距取樣後的值（最多 [SPARK_POINTS] 點）。 */
         val series: Map<String, FloatArray>,
+        /** 算出這份報告的規則版本（[RULES]）；存檔比現在舊的要重新分析。 */
+        val rules: Int = RULES,
     )
+
+    /**
+     * 規則版本。2：冷車拉轉、熄火／發動瞬間的曲軸計數不算、第二噴嘴的開度、含氧感知器沒訊號。
+     */
+    const val RULES = 2
 
     const val SPARK_POINTS = 120
     private const val WARN_PENALTY = 12
@@ -63,8 +70,56 @@ object EngineHealth {
     const val IDLE_STD_DANGER = 300.0
     const val IDLE_OFFSET_WARN = 200.0
     const val MIN_RUNNING_SEC = 60.0
+    /**
+     * 冷車拉轉：水溫 [COLD_NEAR_C] 以下超過熱車建議轉速，累計 [COLD_REV_WARN_SEC] 秒算注意、[COLD_REV_DANGER_SEC] 秒算危險；
+     * 水溫 [COLD_HARD_C] 以下還拉到 [COLD_HARD_RPM] 以上，累計 [COLD_HARD_SEC] 秒直接算危險。
+     * [COLD_NEAR_C]～70°C（差一點就熱了）只提醒、不扣分。
+     */
+    const val COLD_REV_WARN_SEC = 0.5
+    const val COLD_REV_DANGER_SEC = 10.0
+    const val COLD_NEAR_C = 60.0
+    const val COLD_HARD_C = 50.0
+    const val COLD_HARD_RPM = 8000.0
+    const val COLD_HARD_SEC = 2.0
+    /** 含氧感知器「沒訊號」：熱車後電壓的變動範圍（1%～99%）小於這麼多 mV。正常閉迴路會在 100–900 mV 之間來回跳。 */
+    const val O2_FLAT_MV = 80.0
 
-    fun analyze(loga: Loga): Report {
+    /**
+     * 曲軸訊號遺失次數：只算引擎真的在轉的時候。熄火（轉速往 0 掉、電壓消失）和發動那幾圈 ECU 本來就會數到，不算。
+     * 判斷：計數增加的那一筆緊接著上一筆（紀錄沒有中斷），而且前後 [guardSec] 秒內引擎都在轉（rpm > 500；有電壓的話還要 10 V 以上——關鑰匙後 ECU 斷電，轉速會停在最後一個值）。
+     */
+    fun crankMisses(time: DoubleArray, rpm: DoubleArray, missCrk: DoubleArray, volt: DoubleArray? = null, guardSec: Double = 3.0): Double {
+        val n = time.size
+        fun stopped(j: Int) = rpm[j] <= 500.0 || (volt != null && volt[j] < 10.0)
+        var misses = 0.0
+        for (i in 1 until n) {
+            var d = missCrk[i] - missCrk[i - 1]
+            // 8 位元計數器：從接近 255 掉回小數字算繞回，其他的往下掉當作 ECU 重開（歸零），不計
+            if (d < 0) d = if (missCrk[i - 1] >= 200.0) d + 256.0 else 0.0
+            if (d <= 0) continue
+            // 紀錄在這一筆前面斷過（關鑰匙、斷線，再發動才接上）：中間發生什麼看不到，不算
+            var steady = time[i] - time[i - 1] <= 1500.0
+            var j = i
+            while (j >= 0 && time[i] - time[j] <= guardSec * 1000) { if (stopped(j)) { steady = false; break }; j-- }
+            j = i
+            while (steady && j < n && time[j] - time[i] <= guardSec * 1000) { if (stopped(j)) { steady = false; break }; j++ }
+            // 紀錄在這之後不到 guardSec 就結束：看不到引擎有沒有繼續轉，也不算
+            if (steady && time[n - 1] - time[i] < guardSec * 1000) steady = false
+            if (steady) misses += d
+        }
+        return misses
+    }
+
+    /** 熱車後含氧感知器電壓幾乎不動（[O2_FLAT_MV]）就回平均電壓，否則 null。樣本太少也回 null。 */
+    fun flatO2(warmRunning: List<Double>): Double? {
+        val xs = warmRunning.filter { it.isFinite() }.sorted()
+        if (xs.size < 200) return null
+        val span = xs[min(xs.size - 1, (xs.size * 0.99).toInt())] - xs[(xs.size * 0.01).toInt()]
+        return if (span < O2_FLAT_MV) xs.average() else null
+    }
+
+    /** [warmRpm]：熱車後平常的轉速上限（使用者設的爆閃轉速）；冷車建議上限從 [Warmup.COLD_RPM] 線性升到這裡。 */
+    fun analyze(loga: Loga, warmRpm: Int = 9000): Report {
         val n = loga.rows.size
         fun col(name: String): DoubleArray? = loga.names.indexOf(name).takeIf { it >= 0 }?.let { j -> DoubleArray(n) { loga.rows[it][j] } }
 
@@ -87,6 +142,8 @@ object EngineHealth {
         val wbReady = col("Fuel5.WBO2_Ready")
         val decCut = col("Fuel1.Dec_FC_En")
         val overHeat = col("Mode1.Eng_Over_Heat")
+        val pw2 = col("Cyl1s_Comn_FuelPW")
+        val nbo2 = col("NBO2_Volt")
 
         val running = BooleanArray(n) { rpm != null && rpm[it] > 500.0 }
         fun seconds(pred: (Int) -> Boolean): Double { var s = 0.0; for (i in 0 until n) if (pred(i)) s += dt[i]; return s }
@@ -119,6 +176,41 @@ object EngineHealth {
                 if (s > 0) findings += Finding(Area.COOLING, Level.DANGER, "overheat_flag", listOf(f0(s)))
             }
         } else metrics += Metric("t_eng_max", null, "°C", 0)
+
+        // ── 熱車：引擎還沒熱就拉高轉 ──
+        // 建議上限跟監控畫面的熱車模式（[Warmup]）同一條線：40°C 以下 6000 轉，到 70°C 線性升到平常的上限；熱過以後掉回 55°C 以下才再算冷車
+        if (tEng != null && rpm != null && runningSec > 0) {
+            checked += Area.WARMUP
+            val top = max(warmRpm, Warmup.COLD_RPM).toDouble()
+            fun limit(t: Double) = Warmup.COLD_RPM + (top - Warmup.COLD_RPM) * ((t - Warmup.COLD_C) / (Warmup.WARM_C - Warmup.COLD_C)).coerceIn(0.0, 1.0)
+            var sec = 0.0; var near = 0.0; var hard = 0.0; var worst = 0.0; var worstT = 0.0; var worstRpm = 0.0
+            var nearWorst = 0.0; var nearT = 0.0; var nearRpm = 0.0
+            var warm = false
+            for (i in 0 until n) {
+                val t = tEng[i]
+                if (!t.isFinite() || t < -30.0 || t > 200.0) continue
+                if (t >= Warmup.WARM_C) warm = true else if (t < Warmup.REARM_C) warm = false
+                if (warm || !running[i]) continue
+                val over = rpm[i] - limit(t)
+                if (over <= 0) continue
+                if (t >= COLD_NEAR_C) {
+                    near += dt[i]
+                    if (over > nearWorst) { nearWorst = over; nearT = t; nearRpm = rpm[i] }
+                    continue
+                }
+                sec += dt[i]
+                if (t < COLD_HARD_C && rpm[i] >= COLD_HARD_RPM) hard += dt[i]
+                if (over > worst) { worst = over; worstT = t; worstRpm = rpm[i] }
+            }
+            val level = when {
+                hard >= COLD_HARD_SEC || sec >= COLD_REV_DANGER_SEC -> Level.DANGER
+                sec >= COLD_REV_WARN_SEC -> Level.WARN
+                else -> Level.OK
+            }
+            metrics += Metric("cold_rev", sec, "s", 1, level)
+            if (level != Level.OK) findings += Finding(Area.WARMUP, level, "cold_rev", listOf(f1(sec), f0(worstRpm), f0(worstT)))
+            else if (near >= 2.0) findings += Finding(Area.WARMUP, Level.INFO, "cold_rev_near", listOf(f0(nearRpm), f0(nearT)))
+        }
 
         // ── 電系 ──
         if (volt != null && rpm != null) {
@@ -180,6 +272,12 @@ object EngineHealth {
                 if (level != Level.OK) findings += Finding(Area.FUEL, level, "wot_lean", listOf(f1(wot), f0(wotW)))
             } else metrics += Metric("afr_wot", null, "AFR", 1)
         } else { metrics += Metric("afr_dev", null, "AFR", 2); metrics += Metric("afr_wot", null, "AFR", 1) }
+        // 含氧感知器沒訊號（拆掉、沒啟用）：不是故障，只說明這份紀錄看不出混合比
+        if (nbo2 != null && metrics.none { (it.key == "afr_dev" || it.key == "afr_wot") && it.value != null }) {
+            val flat = flatO2((0 until n).filter { running[it] && (tEng == null || tEng[it] >= T_ENG_WARM) }.map { nbo2[it] })
+            val trimIdle = fuelCl == null || (0 until n).none { running[it] && fuelCl[it] != 0.0 }
+            if (flat != null && trimIdle) findings += Finding(Area.FUEL, Level.INFO, "no_o2", listOf(f0(flat)))
+        }
         if (fuelCl != null && runningSec > 0) {
             var sum = 0.0; var w = 0.0
             for (i in 0 until n) if (running[i] && (tEng == null || tEng[i] >= T_ENG_WARM) && fuelCl[i] != 0.0) { sum += fuelCl[i] * dt[i]; w += dt[i] }
@@ -199,6 +297,8 @@ object EngineHealth {
             checked += Area.FUEL
             var mx = 0.0
             for (i in 0 until n) if (running[i]) mx = max(mx, injDuty[i])
+            // 雙噴：第二支噴嘴的開度 ECU 沒給，用噴油時間算（四行程兩圈噴一次：ms × rpm ÷ 1200 ＝ %）。兩支取大的
+            if (pw2 != null && rpm != null) for (i in 0 until n) if (running[i] && pw2[i] > 0.0 && pw2[i] < 50.0) mx = max(mx, min(100.0, pw2[i] * rpm[i] / 1200.0))
             val level = when {
                 mx >= INJ_DUTY_DANGER -> Level.DANGER
                 mx >= INJ_DUTY_WARN -> Level.WARN
@@ -242,12 +342,7 @@ object EngineHealth {
         // ── 點火／曲軸訊號 ──
         if (missCrk != null && n > 1) {
             checked += Area.IGNITION
-            // 8 位元計數器：往上跳就累加；從接近 255 掉回小數字算繞回，其他的往下掉當作 ECU 重開（歸零），不計
-            var misses = 0.0
-            for (i in 1 until n) {
-                val d = missCrk[i] - missCrk[i - 1]
-                if (d > 0) misses += d else if (d < 0 && missCrk[i - 1] >= 200.0) misses += d + 256.0
-            }
+            val misses = if (rpm != null) crankMisses(time, rpm, missCrk, volt) else 0.0
             metrics += Metric("miss_crk", misses, "", 0, if (misses > 0) Level.WARN else Level.OK)
             if (misses > 0) findings += Finding(Area.IGNITION, if (misses >= 10) Level.DANGER else Level.WARN, "miss_crk", listOf(f0(misses)))
         }

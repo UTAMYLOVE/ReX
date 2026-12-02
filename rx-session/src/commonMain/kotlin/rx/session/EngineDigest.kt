@@ -5,7 +5,8 @@ import rx.protocol.Fmt
 
 /**
  * 給 AI 看的「引擎數據詳細摘要」（純文字、繁體中文），比 [EngineHealth.Report] 的十個數字多很多：
- * 各引擎數值的統計、各工況平均、溫度變化、轉速分布、怠速、曲軸訊號、油圖、故障碼。
+ * 從數據看得出來的配備（雙噴、有沒有含氧訊號）、各引擎數值的統計、各工況平均、溫度變化、轉速分布、油圖、故障碼。
+ * 怠速與曲軸訊號遺失在健檢的關鍵數值裡（同一套算法），這裡不重複，免得兩邊數字不同。
  *
  * 只放引擎本身的數據：**不放**車速、GPS、時間戳以外的任何身分或位置資訊。
  * 長度控制在約 3,000 字以內（AI 計費按字數算）。
@@ -20,8 +21,8 @@ object EngineDigest {
         Ch("T_Eng", "引擎溫度", "°C", 0, -30.0, 200.0),
         Ch("T_Air", "進氣溫度", "°C", 0, -30.0, 120.0),
         Ch("SA", "點火角度", "°", 1, -30.0, 70.0),
-        Ch("Cyl1_Comn_FuelPW", "噴油時間", "ms", 2, 0.01, 50.0),
-        Ch("Cyl1s_Comn_FuelPW", "第二噴嘴噴油時間（雙噴車才有；只在噴的時候算）", "ms", 2, 0.01, 50.0),
+        Ch("Cyl1_Comn_FuelPW", "主噴嘴噴油時間", "ms", 2, 0.01, 50.0),
+        Ch("Cyl1s_Comn_FuelPW", "第二噴嘴噴油時間（只在噴的時候算）", "ms", 2, 0.01, 50.0),
         Ch("Cyl1_Injector_Period_Rate", "噴油嘴開度", "%", 0, 0.0, 100.0),
         Ch("Cyl1_Eng_AP", "歧管壓力", "kPa", 0, 5.0, 150.0),
         Ch("Volt_Batt", "電瓶電壓", "V", 1, 5.0, 20.0),
@@ -31,13 +32,16 @@ object EngineDigest {
         Ch("Fuel_CL", "燃油修正（閉迴路）", "%", 1, -50.0, 50.0),
         Ch("Acc_Fuel_Mult", "加速增量倍數", "", 2, 0.0, 20.0),
         Ch("Cyl1_Final_VM", "最終容積效率係數", "", 2, 0.0, 5.0),
-        Ch("Horsepower", "估計馬力", "hp", 1, 0.0, 300.0),
-        Ch("Torque", "估計扭力", "Nm", 1, 0.0, 500.0),
+        Ch("Horsepower", "估計馬力", "hp", 1, 0.1, 300.0),
+        Ch("Torque", "估計扭力", "Nm", 1, 0.1, 500.0),
         Ch("Avg_Fuel_Consump", "平均油耗", "km/L", 1, 0.5, 150.0),
     )
 
     /** 分工況平均用的通道（用上面同一組範圍）。 */
-    private val REGION_COLS = listOf("RPM", "T_Eng", "SA", "Cyl1_Comn_FuelPW", "Cyl1s_Comn_FuelPW", "Cyl1_Eng_AP", "NBO2_Volt", "Fuel_CL", "AFR_WBO2")
+    private val REGION_COLS = listOf("RPM", "T_Eng", "SA", "Cyl1_Comn_FuelPW", "Cyl1_Eng_AP", "NBO2_Volt", "Fuel_CL", "AFR_WBO2")
+
+    /** 沒有就不提的通道（沒設定、沒裝很常見；列進「讀數無效」只會讓 AI 多講一句沒用的話）。 */
+    private val QUIET = setOf("Horsepower", "Torque", "Cyl1s_Comn_FuelPW", "Avg_Fuel_Consump", "Acc_Fuel_Mult", "Cyl1_Final_VM", "NBO2_Volt", "Fuel_CL")
 
     fun build(loga: Loga): String {
         val n = loga.rows.size
@@ -58,8 +62,29 @@ object EngineDigest {
         fun f(v: Double, d: Int) = Fmt.fixed(v, d)
         fun pct(s: Double) = "${f(100 * s / runSec, 0)}%"
 
+        // ── 從數據看得出來的配備（給 AI 當事實，不要它自己猜） ──
+        val tEngAll = cols["T_Eng"]
+        val pw1 = cols["Cyl1_Comn_FuelPW"]
+        val pw2 = cols["Cyl1s_Comn_FuelPW"]
+        // 雙噴：第二噴嘴真的有在噴（累計 1 秒以上）
+        val dual = pw2 != null && (0 until n).sumOf { if (running[it] && pw2[it] in 0.05..50.0) dt[it] else 0.0 } >= 1.0
+        // 含氧感知器沒訊號：熱車後電壓幾乎不動、燃油修正一直是 0
+        val o2Flat = cols["NBO2_Volt"]?.let { v ->
+            EngineHealth.flatO2((0 until n).filter { running[it] && (tEngAll == null || tEngAll[it] >= EngineHealth.T_ENG_WARM) }.map { v[it] })
+        }?.takeIf { cols["Fuel_CL"]?.let { c -> (0 until n).none { i -> running[i] && c[i] != 0.0 } } != false }
+        val hasWb = cols["AFR_WBO2"]?.let { a -> (0 until n).count { running[it] && a[it] in 9.0..19.0 } >= 10 } == true
+        if (o2Flat != null) { cols.remove("NBO2_Volt"); cols.remove("Fuel_CL") }
+
         val sb = StringBuilder()
         sb.appendLine("【引擎數據詳細摘要】（只算引擎運轉中的資料；運轉 ${f(runSec / 60, 1)} 分鐘）")
+        sb.appendLine("從數據看得出來的配備（當成事實）：")
+        sb.appendLine(when {
+            dual -> "- 雙噴嘴：有。高轉大負載時第二噴嘴接手、主噴嘴的噴油時間會變短，這是正常的；油量要看「總噴油時間（主＋第二）」。"
+            pw2 == null -> "- 雙噴嘴：這份紀錄沒有錄第二噴嘴，看不出有沒有。主噴嘴的噴油時間在高轉全油門變短時，可能只是第二噴嘴接手，不要判斷成油量變少或偏稀。"
+            else -> "- 雙噴嘴：這趟沒看到第二噴嘴噴油。"
+        })
+        if (o2Flat != null) sb.appendLine("- 原廠含氧感知器：沒有訊號（熱車後電壓固定在約 ${f(o2Flat, 0)} mV、燃油修正一直是 0）。當成沒裝或沒啟用，是已知狀態，不是故障。")
+        if (!hasWb) sb.appendLine("- 寬頻空燃比機（AF2／AF3）：沒有。" + if (o2Flat != null) "所以這趟完全看不出混合比偏濃或偏稀。" else "")
 
         // ── 各數值統計 ──
         sb.appendLine("各數值（最低／平均／最高／95% 時在這以下）：")
@@ -67,7 +92,7 @@ object EngineDigest {
         for (c in STATS) {
             val a = cols[c.col]
             val xs = if (a == null) null else (0 until n).filter { running[it] && ok(c, a[it]) }.map { a[it] }
-            if (xs == null || xs.size < 10) { missing += c.label; continue }
+            if (xs == null || xs.size < 10) { if (c.col !in QUIET && !(c.col == "AFR_WBO2" && !hasWb)) missing += c.label; continue }
             val sorted = xs.sorted()
             val p95 = sorted[((sorted.size - 1) * 0.95).toInt()]
             sb.appendLine("- ${c.label}：${f(sorted.first(), c.dec)}／${f(xs.average(), c.dec)}／${f(sorted.last(), c.dec)}／${f(p95, c.dec)} ${c.unit}".trimEnd())
@@ -99,7 +124,9 @@ object EngineDigest {
                     val xs = idx.filter { ok(c, a[it]) }.map { a[it] }
                     if (xs.size < 5) null else "${c.label} ${f(xs.average(), c.dec)}${c.unit.let { u -> if (u.isEmpty()) "" else " $u" }}"
                 }
-                sb.appendLine("- ${names[r]}：${pct(sec)}（${f(sec, 0)} 秒）${if (thin) "【樣本太少，僅供參考】" else ""}；${parts.joinToString("，")}")
+                val total = if (dual && pw1 != null && pw2 != null) idx.filter { pw1[it] in 0.01..50.0 }.map { pw1[it] + pw2[it].coerceIn(0.0, 50.0) }.takeIf { it.size >= 5 }
+                    ?.let { "總噴油時間（主＋第二）${f(it.average(), 2)} ms" } else null
+                sb.appendLine("- ${names[r]}：${pct(sec)}（${f(sec, 0)} 秒）${if (thin) "【樣本太少，僅供參考】" else ""}；${(parts + listOfNotNull(total)).joinToString("，")}")
             }
         }
 
@@ -131,29 +158,8 @@ object EngineDigest {
             }
         }
 
-        // ── 怠速 ──
-        val idleDesired = cols["Idle_Desir_RPM"]
-        if (tps != null) {
-            val idle = (0 until n).filter { running[it] && tps[it] < 3 && rpm[it] < 2500 }
-            if (idle.size >= 20) {
-                val r = idle.map { rpm[it] }
-                val mean = r.average()
-                val sd = kotlin.math.sqrt(r.sumOf { (it - mean) * (it - mean) } / r.size)
-                val want = idleDesired?.let { d -> idle.map { d[it] }.filter { it in 300.0..5000.0 }.takeIf { it.isNotEmpty() }?.average() }
-                // 怠速時（只算怠速的時候）的 ISC 怠速進氣控制量；這個數值的確切定義依 ECU 而定，只當相對參考
-                val isc = col("ISC_Air_Flow")?.let { a -> idle.map { a[it] }.filter { it in 0.0..100.0 }.takeIf { it.size >= 20 } }
-                sb.appendLine("怠速（只算怠速時）：平均 ${f(mean, 0)} rpm，波動（標準差）${f(sd, 0)} rpm，最低 ${f(r.min(), 0)}" +
-                    (want?.let { "，ECU 目標 ${f(it, 0)}" } ?: "") +
-                    (isc?.let { "；ISC 怠速進氣控制量 平均 ${f(it.average(), 0)}%、最高 ${f(it.max(), 0)}%（ECU 內部控制量，定義依韌體而定，只當相對參考）" } ?: ""))
-            }
-        }
-
+        // 怠速的平均、波動在健檢的關鍵數值裡（同一套算法），這裡不再另外算一次；曲軸訊號遺失也是
         // ── 曲軸訊號、油圖、故障碼 ──
-        col("Miss_CRK_Cnt")?.let { m ->
-            var inc = 0.0
-            for (i in 1 until n) { val d = m[i] - m[i - 1]; if (d > 0 && d < 1000) inc += d }
-            sb.appendLine("曲軸訊號遺失：這趟增加 ${f(inc, 0)} 次")
-        }
         col("MapNum")?.let { m ->
             val used = (0 until n).map { m[it].toInt() }.filter { it in 1..3 }
             if (used.isNotEmpty()) {

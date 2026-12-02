@@ -46,6 +46,8 @@ object Inst {
     val white = Color(0xFFFFFFFF)
     val aqua get() = if (B) Color.White else Color(0xFFA5DEE4)
     val peak get() = aqua
+    /** 熱車小藍條（冷＝藍）：跟水色的最高轉速記號分得出來的深一點的藍。 */
+    val cold = Color(0xFF2F8CFF)
     val mocha get() = if (B) Color(0xFF6E6E74) else INK
     val bg get() = if (B) Color(0xFF0A0A0B) else ROSE
     val surf1 get() = if (B) Color(0xFF18181B) else ROSE
@@ -130,6 +132,8 @@ object RevScale {
 data class DialData(
     val rpm: Double, val needleRpm: Double, val speed: Int?, val map: Int?, val redline: Int,
     val flash: RevFlash.Output, val peakRpm: Double?, val peakAlpha: Float, val connected: Boolean,
+    /** 熱車中：（現在建議不要超過的轉速，熱了以後的正常上限）。熱了、沒開熱車模式就是 null。 */
+    val warm: Pair<Int, Int>? = null,
 ) {
     val revFlash get() = flash.state == RevFlash.State.REV
     val wotFlash get() = flash.state == RevFlash.State.WOT_BURST
@@ -230,6 +234,17 @@ fun DrawScope.ledRing(
         val a2 = 135 + lit * Inst.PITCH - gapDeg / 2
         val da = 2f / ((r1 + r2) / 2) * 180f / PI.toFloat()
         drawPath(sectorPath(cx, cy, r1 - 3, r2 + 3, a2 - da, a2), Color.White)
+    }
+    // 熱車小藍條（BMW 那種）：引擎還沒熱時，燈環外緣從「現在建議的上限」到「正常上限」畫一段藍色，
+    // 起點一條短藍線標出上限；引擎越熱藍條越短，熱了就消失
+    d.warm?.let { (limit, normal) ->
+        if (d.connected && normal > limit) {
+            val a1 = RevScale.ang(limit.toDouble()); val a2 = RevScale.ang(normal.toDouble())
+            val rr = r2 + (if (r2 > 100f) 3.5f else 2f); val w = if (r2 > 100f) 3.5f else 2f
+            drawArc(Inst.cold.copy(alpha = .28f), a1, a2 - a1, false, Offset(cx - rr, cy - rr), Size(2 * rr, 2 * rr), style = Stroke(w * 2.2f))
+            drawArc(Inst.cold, a1, a2 - a1, false, Offset(cx - rr, cy - rr), Size(2 * rr, 2 * rr), style = Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawLine(Inst.cold, pt(cx, cy, r1 - 4, a1), pt(cx, cy, rr, a1), strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
     }
     // 最近 3 秒的最高轉速
     d.peakRpm?.let { pk ->
@@ -590,6 +605,9 @@ class DialAnimator(var settings: RevFlash.Settings = RevFlash.Settings()) {
     /** 只給預覽圖用：固定顯示一條最高轉速記號。 */
     companion object { var demoPeak: Double? = null }
 
+    /** 熱車中的（建議上限，正常上限）；畫小藍條用。 */
+    var warm: Pair<Int, Int>? = null
+
     fun frame(tMs: Long, rpm: Double?, tps: Double?, speed: Int?, map: Int?, connected: Boolean): DialData {
         flash.settings = settings
         val out = flash.update(tMs, rpm, tps)
@@ -603,7 +621,7 @@ class DialAnimator(var settings: RevFlash.Settings = RevFlash.Settings()) {
         while (win.isNotEmpty() && win.last().second <= r) win.removeLast()   // 單調佇列：前面永遠是視窗內最大
         win.addLast(tMs to r)
         val peak = demoPeak ?: win.first().second
-        return DialData(r, needle, speed, map, settings.redline, out, peak.takeIf { it > 0 }, if (connected && (demoPeak != null || peak - r >= 150)) 1f else 0f, connected)
+        return DialData(r, needle, speed, map, settings.redline, out, peak.takeIf { it > 0 }, if (connected && (demoPeak != null || peak - r >= 150)) 1f else 0f, connected, warm)
     }
 }
 

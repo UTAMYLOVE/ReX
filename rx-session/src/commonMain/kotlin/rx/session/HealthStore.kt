@@ -9,6 +9,7 @@ import rx.session.EngineHealth.Level
  * 一行一筆、Tab 分隔，舊版 App 讀不到新欄位也不會壞：
  * ```
  * rexhealth\t1
+ * rules\t2                               （[EngineHealth.RULES]；沒有這行＝1）
  * score\t92
  * level\tOK
  * dur\t612.4
@@ -27,6 +28,7 @@ object HealthStore {
     fun encode(r: EngineHealth.Report): String = buildString {
         fun line(vararg f: Any?) { f.joinTo(this, "\t") { clean(it?.toString() ?: "") }; append('\n') }
         line(MAGIC, 1)
+        line("rules", r.rules)
         line("score", r.score)
         line("level", r.level.name)
         line("dur", rx.protocol.Fmt.fixed(r.durationSec, 1))
@@ -40,12 +42,13 @@ object HealthStore {
     fun decode(text: String): EngineHealth.Report? {
         val lines = text.lines().filter { it.isNotEmpty() }.map { it.split('\t') }
         if (lines.firstOrNull()?.firstOrNull() != MAGIC) return null
-        var score = 0; var level = Level.OK; var dur = 0.0; var run = 0.0; var samples = 0
+        var score = 0; var level = Level.OK; var dur = 0.0; var run = 0.0; var samples = 0; var rules = 1
         val areas = ArrayList<EngineHealth.AreaScore>()
         val metrics = ArrayList<EngineHealth.Metric>()
         val findings = ArrayList<EngineHealth.Finding>()
         for (f in lines.drop(1)) runCatching {
             when (f[0]) {
+                "rules" -> rules = f[1].toInt()
                 "score" -> score = f[1].toInt()
                 "level" -> level = Level.valueOf(f[1])
                 "dur" -> dur = f[1].toDouble()
@@ -56,7 +59,7 @@ object HealthStore {
                 "finding" -> findings += EngineHealth.Finding(Area.valueOf(f[1]), Level.valueOf(f[2]), f[3], f.drop(4))
             }
         }
-        return EngineHealth.Report(score, level, dur, run, samples, areas, findings, metrics, emptyMap())
+        return EngineHealth.Report(score, level, dur, run, samples, areas, findings, metrics, emptyMap(), rules)
     }
 
     private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ')

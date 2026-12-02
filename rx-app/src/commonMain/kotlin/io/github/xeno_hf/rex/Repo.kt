@@ -799,6 +799,10 @@ class Repo(val platform: Platform) {
             .sortedByDescending { it.name.substringAfter('_') }
             .mapNotNull { d -> runCatching { HealthStore.decode(Fs.readText(Path(d, HealthStore.FILE)))?.let { HealthEntry(d, it, readAi(d)) } }.getOrNull() }
         healthLoaded.value = true
+        // 夜櫻：用舊規則算的報告（[EngineHealth.RULES] 變了）在背景一趟一趟重算；原始紀錄不在了的就留著舊的
+        for (e in healthHistory.value.filter { it.report.rules < EngineHealth.RULES }) {
+            if (Fs.exists(Path(e.dir, "decoded.loga"))) runCatching { runHealth(e.dir, notify = false) }
+        }
     }
 
     private fun readAi(d: Path) = Path(d, AI_FILE).let { if (Fs.exists(it)) Fs.readText(it) else null }
@@ -820,7 +824,7 @@ class Repo(val platform: Platform) {
         val r = try {
             val data = readLoga(loga, size)
             if (data.rows.size < 2) { healthError = Strings.get(R.string.health_err_empty); return@withContext null }
-            EngineHealth.analyze(data)
+            EngineHealth.analyze(data, warmRpm = flashRpm.value.takeIf { it > 0 } ?: redline.value)
         } catch (e: Throwable) {
             healthError = (e::class.simpleName ?: "error") + (e.message?.let { "：${it.take(120)}" } ?: "")
             log("health failed for ${dir.name}: $healthError")
@@ -847,7 +851,7 @@ class Repo(val platform: Platform) {
         val p = aiProvider.value
         val key = aiKey(p) ?: error(Strings.get(R.string.ai_no_key, p.label))
         val entry = healthHistory.value.firstOrNull { it.dir == dir }
-        val report = entry?.report ?: runHealth(dir, notify = false) ?: error(Strings.get(R.string.health_error, healthError ?: "no data"))
+        val report = entry?.report?.takeIf { it.rules >= EngineHealth.RULES } ?: runHealth(dir, notify = false) ?: entry?.report ?: error(Strings.get(R.string.health_error, healthError ?: "no data"))
         // 引擎數據詳細摘要：從原始紀錄重新整理（不含車速、GPS）；解析大檔要在背景執行緒
         val digest = withContext(Dispatchers.Default) {
             runCatching { Path(dir, "decoded.loga").let { rx.session.EngineDigest.build(readLoga(it, Fs.size(it))) } }.getOrNull()
