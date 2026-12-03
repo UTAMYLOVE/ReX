@@ -181,6 +181,10 @@ fun YzHealthTab() {
     var confirmDelete by remember { mutableStateOf<SessionDir?>(null) }
     var confirmShare by remember { mutableStateOf<SessionDir?>(null) }
     var report by remember { mutableStateOf<Path?>(null) }
+    // 夜櫻「數據」頁：一趟紀錄，或從檔案打開的外部 log（夜櫻、ReX、XTune 的都可以）
+    var dataDir by remember { mutableStateOf<Path?>(null) }
+    var extLog by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+    val pickLog = rememberFilePicker { name, bytes -> extLog = (name ?: "log") to bytes }
     val scope = rememberCoroutineScope()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val loaded by repo.healthLoaded.collectAsState()
@@ -194,6 +198,14 @@ fun YzHealthTab() {
     }
     LaunchedEffect(refresh, rec, history.size) { list = withContext(Dispatchers.Default) { SessionDir.list(repo.sessionsRoot) } }
 
+    dataDir?.let { d ->
+        androidx.compose.runtime.key(d) { LogViewerScreen(rideTitle(d.name), { repo.openLogView(d) }) { dataDir = null } }
+        return
+    }
+    extLog?.let { (n, b) ->
+        androidx.compose.runtime.key(b) { LogViewerScreen(n.substringBeforeLast('.'), { repo.openLogView(b) }) { extLog = null } }
+        return
+    }
     report?.let { d ->
         YzBack { report = null }
         HealthScreen(SessionDir(d, 0, null, null)) { report = null }
@@ -203,6 +215,13 @@ fun YzHealthTab() {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "top") { Spacer(Modifier.height(4.dp)) }
         item(key = "trend") { HealthTrend { d -> report = d } }
+        item(key = "openlog") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                YzButton(stringResource(R.string.lv_open)) { pickLog() }
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.lv_open_hint), color = RxColors.muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
+            }
+        }
         item(key = "title") { YzSectionHeader(if (history.isEmpty()) 1 else 2, stringResource(R.string.yz_rides, list.size)) }
         items(list, key = { it.dir.name }) { s ->
             val live = rec?.dir == s.dir
@@ -244,6 +263,7 @@ fun YzHealthTab() {
                 }
                 if (!live) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.health_title), primary = true) { report = s.dir }
+                    if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.lv_title)) { dataDir = s.dir }
                     YzButton(stringResource(R.string.rec_share_public)) { confirmShare = s }
                     if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.rec_share_ai)) {
                         scope.launch {

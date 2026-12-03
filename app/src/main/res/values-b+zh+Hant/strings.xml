@@ -667,4 +667,26 @@
     <string name="set_dashmode">儀表模式（舊手機當副儀表）</string>
     <string name="set_dashmode_hint">給固定在車上的手機用。全螢幕；插著電（發動中）螢幕一直亮、亮度拉到最高；斷電（熄火）後螢幕照系統的逾時時間自己關掉，再通電會自動亮起來。要搭配：夜櫻保持開著不要關、螢幕鎖定設成「無」、螢幕逾時設 15–30 秒。從螢幕邊緣往內滑可以叫出系統列。</string>
     <string name="rec_share_ai">給 AI 的精簡檔</string>
+    <string name="lv_title">數據</string>
+    <string name="lv_open">開啟 log 檔</string>
+    <string name="lv_open_hint">夜櫻、ReX、XTune 的紀錄都可以（.loga 或裡面有 .loga 的 ZIP）。</string>
+    <string name="lv_loading">讀取中…</string>
+    <string name="lv_err">讀不了這個檔：%1$s</string>
+    <string name="lv_summary">%1$s 分鐘・%2$d 筆・%3$d 個通道</string>
+    <string name="lv_events">重點事件（%1$d）</string>
+    <string name="lv_no_events">這趟沒有特別的事件。</string>
+    <string name="lv_sec">%1$d 秒</string>
+    <string name="lv_all">全部</string>
+    <string name="lv_channels">選通道</string>
+    <string name="lv_hint">左右拖曳移動，點一下看那一刻的數值。</string>
+    <string name="lv_at">%1$s 的數值</string>
+    <string name="lv_pick_title">選通道（最多 8 個）</string>
+    <string name="lv_search">搜尋</string>
+    <string name="ev_rev_cut">頂到斷油 %1$s 秒・斷油 %2$d 次・最高 %3$s 轉</string>
+    <string name="ev_wot">全油門 %1$s 秒・最高 %2$s 轉・%3$d km/h</string>
+    <string name="ev_launch">起步（油門 %1$d%%）・2 秒後 %2$s 轉</string>
+    <string name="ev_volt">電壓突然掉 %1$s → %2$s V</string>
+    <string name="ev_crank">曲軸訊號遺失 +%1$d</string>
+    <string name="ev_fault">故障碼 %1$s</string>
+    <string name="ev_map">油圖 MAP %1$d → %2$d</string>
 </resources>

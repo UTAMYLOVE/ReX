@@ -683,4 +683,26 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="set_dashmode">Dash mode (spare phone as a gauge)</string>
     <string name="set_dashmode_hint">For a phone that stays on the bike. Full screen; while it is charging (engine running) the screen stays on at full brightness, and when power is cut (engine off) the screen turns off by itself after the system timeout. Plugging power back in wakes the screen. For this to work: leave 夜櫻 open, set the lock screen to None, and set the screen timeout to 15–30 seconds. Swipe from the edge to bring the system bars back.</string>
     <string name="rec_share_ai">Small file for AI</string>
+    <string name="lv_title">Data</string>
+    <string name="lv_open">Open a log file</string>
+    <string name="lv_open_hint">Rides from 夜櫻, ReX or XTune (.loga or a ZIP with one inside).</string>
+    <string name="lv_loading">Reading…</string>
+    <string name="lv_err">Could not read this file: %1$s</string>
+    <string name="lv_summary">%1$s min · %2$d samples · %3$d channels</string>
+    <string name="lv_events">Key moments (%1$d)</string>
+    <string name="lv_no_events">Nothing special in this ride.</string>
+    <string name="lv_sec">%1$d s</string>
+    <string name="lv_all">All</string>
+    <string name="lv_channels">Channels</string>
+    <string name="lv_hint">Drag sideways to move, tap to read the values at that moment.</string>
+    <string name="lv_at">At %1$s</string>
+    <string name="lv_pick_title">Channels (up to 8)</string>
+    <string name="lv_search">Search</string>
+    <string name="ev_rev_cut">Hit the rev limiter %1$s s · fuel cut %2$d times · up to %3$s rpm</string>
+    <string name="ev_wot">Full throttle %1$s s · up to %2$s rpm · %3$d km/h</string>
+    <string name="ev_launch">Pull-away (throttle %1$d%%) · %2$s rpm after 2 s</string>
+    <string name="ev_volt">Voltage dropped %1$s → %2$s V</string>
+    <string name="ev_crank">Crank signal lost +%1$d</string>
+    <string name="ev_fault">Fault code %1$s</string>
+    <string name="ev_map">Fuel map MAP %1$d → %2$d</string>
 </resources>

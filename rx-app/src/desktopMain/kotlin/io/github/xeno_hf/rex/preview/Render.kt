@@ -118,6 +118,19 @@ fun main(args: Array<String>) {
         return
     }
     val steady = listOf(20L, 40L, 60L)
+    // 數據頁：-Prx.lvlog=<某個 .loga>
+    System.getProperty("rx.lvlog")?.let { f ->
+        val bytes = File(f).readBytes()
+        repo.setTheme(ThemeChoice.YOZAKURA)
+        shot("logviewer", 412, 1500, ThemeChoice.YOZAKURA, cruise, steady, wait = 1500) {
+            io.github.xeno_hf.rex.ui.LogViewerScreen("12/03 23:23", { repo.openLogView(bytes) }) {}
+        }
+        repo.setTheme(ThemeChoice.NIPPON)
+        shot("logviewer_day", 412, 1500, ThemeChoice.NIPPON, cruise, steady, wait = 1500) {
+            io.github.xeno_hf.rex.ui.LogViewerScreen("12/03 23:23", { repo.openLogView(bytes) }) {}
+        }
+        return
+    }
     // 調校畫面：用 XenoBrex 的示範定義檔（人工編的，不是 aRacer 的資料）做一份假的調校工作。-Prx.tune=<sample/definitions>
     System.getProperty("rx.tune")?.let { dir ->
         val d = File(dir)

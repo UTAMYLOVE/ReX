@@ -930,6 +930,23 @@ class Repo(val platform: Platform) {
         path
     }
 
+    /** 夜櫻「數據」頁：讀一趟錄製（資料夾裡的 decoded.loga）。 */
+    suspend fun openLogView(dir: Path): rx.session.LogView = withContext(Dispatchers.Default) {
+        val f = Path(dir, "decoded.loga")
+        require(Fs.size(f) > 0) { Strings.get(R.string.health_err_nofile) }
+        rx.session.LogView.from(readLoga(f, Fs.size(f), rx.session.LogView::keep))
+    }
+
+    /** 夜櫻「數據」頁：讀外部的 log（.loga、.loga.txt，或包著 .loga 的 ZIP：夜櫻、ReX、XTune 分享的都可以）。 */
+    suspend fun openLogView(bytes: ByteArray): rx.session.LogView = withContext(Dispatchers.Default) {
+        val data = if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte())
+            platform.unzipFirst(bytes) { it.endsWith(".loga", true) }?.second ?: error(Strings.get(R.string.err_zip_no_loga))
+        else bytes
+        require(data.decodeToString(0, minOf(data.size, 64)).contains("aRacer")) { Strings.get(R.string.err_not_loga) }
+        val src = kotlinx.io.Buffer().apply { write(data) }
+        rx.session.LogView.from(rx.session.LogaReader.read(src, data.size.toLong(), rx.session.LogView::keep))
+    }
+
     fun recentFrames(): List<Triple<Long, Int, Frame>> = synchronized(framesLock) { recentFrames.toList() }
 
     fun log(text: String) {
