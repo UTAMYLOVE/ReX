@@ -166,11 +166,9 @@ class OverlayController(private val app: Context, private val repo: Repo) {
         val slop = ViewConfiguration.get(app).scaledTouchSlop
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragging = false
         val gd = GestureDetector(app, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { ghost(); return true }
-            override fun onDoubleTap(e: MotionEvent): Boolean {
-                app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-                return true
-            }
+            // 夜櫻：點一下回 App（大家直覺都是這樣點）；長按才變透明、讓底下的地圖按得到
+            override fun onSingleTapUp(e: MotionEvent): Boolean { openApp(); return true }
+            override fun onLongPress(e: MotionEvent) { ghost() }
         })
         v.setOnTouchListener { _, ev ->
             if (!dragging) gd.onTouchEvent(ev)
@@ -200,6 +198,20 @@ class OverlayController(private val app: Context, private val repo: Repo) {
                 }
             }
             true
+        }
+    }
+
+    private fun openApp() {
+        val i = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        // 有「顯示在其他應用程式上層」權限可以直接從背景開；被系統擋（某些廠牌）就改用 PendingIntent
+        runCatching { app.startActivity(i) }.onFailure {
+            runCatching {
+                val pi = android.app.PendingIntent.getActivity(app, 7, i, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+                if (android.os.Build.VERSION.SDK_INT >= 34) {
+                    val o = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    pi.send(app, 0, null, null, null, null, o.toBundle())
+                } else pi.send()
+            }
         }
     }
 

@@ -245,6 +245,13 @@ fun YzHealthTab() {
                 if (!live) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.health_title), primary = true) { report = s.dir }
                     YzButton(stringResource(R.string.rec_share_public)) { confirmShare = s }
+                    if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.rec_share_ai)) {
+                        scope.launch {
+                            runCatching { repo.aiPack(s.dir) }
+                                .onSuccess { repo.platform.share(it, "text/plain", rideTitle(s.dir.name)) }
+                                .onFailure { Toasts.show(it.message ?: "Share failed") }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { confirmDelete = s }) { Text(stringResource(R.string.delete), color = Yz.danger, fontWeight = FontWeight.Bold) }
                 }

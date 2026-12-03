@@ -816,9 +816,9 @@ class Repo(val platform: Platform) {
     /** 分析一趟紀錄、存檔、更新清單；[notify] 時推一則通知。 */
     /** 上一次健檢失敗的原因（給畫面顯示）；成功就是 null。 */
     @Volatile var healthError: String? = null
-    private fun readLoga(p: Path, size: Long): Loga {
+    private fun readLoga(p: Path, size: Long, keep: (String) -> Boolean = rx.session.LogaReader::healthColumn): Loga {
         val src = kotlinx.io.files.SystemFileSystem.source(p).buffered()
-        return try { rx.session.LogaReader.read(src, size) } finally { src.close() }
+        return try { rx.session.LogaReader.read(src, size, keep) } finally { src.close() }
     }
 
     suspend fun runHealth(dir: Path, notify: Boolean): EngineHealth.Report? = withContext(Dispatchers.Default) {
@@ -868,6 +868,66 @@ class Repo(val platform: Platform) {
         Fs.writeText(Path(dir, AI_FILE), text)
         healthHistory.value = healthHistory.value.map { if (it.dir == dir) it.copy(ai = text) else it }
         text
+    }
+
+    /**
+     * 夜櫻：給其他 AI（聊天 App）看的精簡檔（純文字，一趟 20 分鐘約 100～200 KB）：
+     * 健檢結果＋引擎數據詳細摘要（用全部資料算）＋主要通道 CSV：
+     * 全油門、大油門、頂到斷油、起步、電壓突然掉、曲軸計數變化的前後 2 秒是**每一筆都留**（約每秒 16 筆），其他時段每 0.5 秒一筆。
+     * 不含車速、GPS（同 AI 解讀）。要完整原始資料就用「分享紀錄」的 ZIP（已壓縮）。
+     */
+    suspend fun aiPack(dir: Path): Path = withContext(Dispatchers.Default) {
+        val f = Path(dir, "decoded.loga")
+        val flags = listOf("Fuel1.OS_FC_En", "Fuel1.Dec_FC_En", "Mode1.Inj_Cut")
+        val loga = readLoga(f, Fs.size(f)) { rx.session.LogaReader.healthColumn(it) || it in flags }
+        require(loga.rows.size >= 2) { Strings.get(R.string.health_err_empty) }
+        val report = healthHistory.value.firstOrNull { it.dir == dir }?.report?.takeIf { it.rules >= EngineHealth.RULES }
+            ?: EngineHealth.analyze(loga, warmRpm = flashRpm.value.takeIf { it > 0 } ?: redline.value)
+        val cols = listOf("RPM", "TPS_Percent", "T_Eng", "T_Air", "Cyl1_Eng_AP", "SA", "Cyl1_Comn_FuelPW", "Cyl1s_Comn_FuelPW",
+            "Cyl1_Injector_Period_Rate", "AFR_Target", "AFR_WBO2", "NBO2_Volt", "Fuel_CL", "Volt_Batt", "MapNum", "Miss_CRK_Cnt",
+            "Acc_Fuel_Mult") .plus(flags).filter { it in loga.names }
+        val idx = cols.map { loga.names.indexOf(it) }
+        val t0 = loga.rows.first()[0]
+        val out = StringBuilder()
+        out.appendLine("夜櫻 騎乘紀錄精簡版（給 AI 分析用）：${dir.name}")
+        out.appendLine("車輛資料：" + vehicleProfileText().ifBlank { "（車主沒填）" })
+        out.appendLine()
+        out.appendLine("【規則健檢】${report.score}／100（${report.level}），引擎運轉 ${rx.protocol.Fmt.fixed(report.runningSec / 60, 1)} 分鐘")
+        report.metrics.forEach { m -> out.appendLine("- ${metricString(m.key)}：${m.value?.let { rx.protocol.Fmt.fixed(it, m.decimals) + " " + m.unit } ?: "沒有"}") }
+        if (report.findings.isEmpty()) out.appendLine("- 沒有發現問題") else report.findings.forEach { out.appendLine("- [${it.level}] ${findingString(it)}") }
+        out.appendLine()
+        out.appendLine(rx.session.EngineDigest.build(loga))
+        out.appendLine()
+        // 重要時段：每一筆都留（前後各 2 秒）
+        fun col(n: String) = loga.names.indexOf(n)
+        val cT = col("TPS_Percent"); val cO = col("Fuel1.OS_FC_En"); val cV = col("Volt_Batt"); val cM = col("Miss_CRK_Cnt"); val cR = col("RPM")
+        val rows = loga.rows
+        val hot = BooleanArray(rows.size)
+        for (i in rows.indices) {
+            val r = rows[i]
+            val ev = (cT >= 0 && r[cT] >= 60) || (cO >= 0 && r[cO] > 0.5) ||
+                (cT >= 0 && cR >= 0 && i > 0 && rows[i - 1][cT] < 5 && r[cT] >= 30) ||
+                (cV >= 0 && cR >= 0 && i > 0 && r[cR] > 2000 && rows[i - 1][cV] - r[cV] >= 0.5) ||
+                (cM >= 0 && i > 0 && r[cM] != rows[i - 1][cM])
+            if (ev) { var j = i; while (j >= 0 && rows[i][0] - rows[j][0] <= 2000) { hot[j] = true; j-- }; j = i; while (j < rows.size && rows[j][0] - rows[i][0] <= 2000) { hot[j] = true; j++ } }
+        }
+        out.appendLine("【主要通道】全油門、大油門、頂到斷油（Fuel1.OS_FC_En=1）、起步、電壓突然掉、曲軸計數變化的前後 2 秒：每一筆都留（約每秒 16 筆）；其他時段每 0.5 秒一筆；引擎沒轉的時段省略。")
+        out.appendLine("Fuel1.OS_FC_En＝超轉斷油、Fuel1.Dec_FC_En＝收油斷油、Mode1.Inj_Cut＝停止噴油（1＝有）。")
+        out.appendLine((listOf("秒") + cols).joinToString(","))
+        var next = Double.NEGATIVE_INFINITY
+        val rpmAt = cR
+        for ((ri, row) in rows.withIndex()) {
+            val t = row[0]
+            if (!hot[ri] && t < next) continue
+            if (!hot[ri] && rpmAt >= 0 && row[rpmAt] < 100) continue
+            next = t + 500
+            out.append(rx.protocol.Fmt.fixed((t - t0) / 1000, 1))
+            for (j in idx) { out.append(','); val v = row[j]; out.append(if (v == kotlin.math.floor(v) && kotlin.math.abs(v) < 1e7) v.toLong().toString() else rx.protocol.Fmt.fixed(v, 2)) }
+            out.append('\n')
+        }
+        val path = Path(shareDir, "${dir.name}_AI.txt")
+        Fs.writeText(path, out.toString())
+        path
     }
 
     fun recentFrames(): List<Triple<Long, Int, Frame>> = synchronized(framesLock) { recentFrames.toList() }

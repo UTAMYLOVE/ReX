@@ -6,35 +6,23 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
 /**
- * 寫 ZIP。[zipDir]：只存不壓（分享整個錄製資料夾用）；[zip]：逐個成員選存或壓（.xbl 用，壓縮見 [RawDeflate]）。
+ * 寫 ZIP。[zipDir]：分享整個錄製資料夾（壓縮）；[zip]：逐個成員選存或壓（.xbl 用，壓縮見 [RawDeflate]）。
  * 檔案逐塊讀（先算 CRC、再複製或壓），記憶體用量與檔案大小無關。不支援 ZIP64：單檔或整包超過 2 GiB 就拒絕。
  */
 object ZipStore {
     private const val LIMIT = Int.MAX_VALUE.toLong()
 
+    /**
+     * 分享整個錄製資料夾。夜櫻：改成壓縮（解碼後的紀錄幾乎都是重複的旗標，11 MB 壓完約 0.4 MB），
+     * 沒壓的話一趟 20 分鐘就 20 MB，很多聊天 App、AI 傳不上去。內容完全一樣，只是變小。
+     */
     fun zipDir(dir: Path, out: Path) {
         val files = walkFiles(dir).sortedBy { it.toString() }
         val base = dir.toString().length + 1
-        val central = ArrayList<ByteArray>()
-        var offset = 0L
-        out.parent?.let { SystemFileSystem.createDirectories(it) }
-        val buf = ByteArray(1 shl 16)
-        SystemFileSystem.sink(out).buffered().use { s ->
-            for (f in files) {
-                val size = SystemFileSystem.metadataOrNull(f)?.size ?: error("Cannot read ${f.name}")
-                require(size <= LIMIT && offset + size <= LIMIT) { "Recording is too large to share as one ZIP" }
-                val name = (dir.name + "/" + f.toString().substring(base).replace('\\', '/')).encodeToByteArray()
-                val crc = crc32(f, buf)
-                val local = header(0x04034b50, name, crc, size.toInt(), central = false, offset = 0)
-                s.write(local); s.write(name)
-                require(copy(f, s, buf) == size) { "${f.name} changed while sharing" }
-                central += header(0x02014b50, name, crc, size.toInt(), central = true, offset = offset) + name
-                offset += local.size + name.size + size
-            }
-            val cdSize = central.sumOf { it.size }
-            central.forEach { s.write(it) }
-            s.write(le32(0x06054b50) + le16(0) + le16(0) + le16(files.size) + le16(files.size) + le32(cdSize) + le32(offset.toInt()) + le16(0))
-        }
+        val scratch = Path(out.toString() + ".tmp")
+        try {
+            zip(files.map { f -> Entry(dir.name + "/" + f.toString().substring(base).replace('\\', '/'), file = f) }, out, scratch)
+        } finally { runCatching { SystemFileSystem.delete(scratch, mustExist = false) } }
     }
 
     /** 一個成員：內容來自檔案 [file] 或位元組 [bytes]；[deflate]＝要不要壓。 */

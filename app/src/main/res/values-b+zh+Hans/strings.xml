@@ -339,7 +339,7 @@
     <string name="set_monitor">监控画面</string>
     <string name="set_overlay">悬浮小仪表</string>
     <string name="set_overlay_grant">允许显示在其他应用程式上层</string>
-    <string name="set_overlay_hint">连线中离开夜樱（例如切到导航）时显示。拖曳移动，拖到下方 ✕ 关闭；点一下透明 4 秒，可以按到底下的地图；点两下回到夜樱。有警示时会暂时顶替最后一列。</string>
+    <string name="set_overlay_hint">连线中离开夜樱（例如切到导航）时显示。拖曳移动，拖到下方 ✕ 关闭；点一下回到夜樱；长按透明 4 秒，可以按到底下的地图。</string>
     <string name="set_overlay_on">显示悬浮小仪表</string>
     <string name="set_overlay_perm">需要「显示在其他应用程式上层」的权限。</string>
     <string name="set_overlay_rows">侧翼三列</string>
@@ -393,7 +393,7 @@
     <string name="ov_nudge">悬浮小仪表还没开权限</string>
     <string name="ov_allow">允许</string>
     <string name="ov_closed">悬浮小仪表已关闭，下次连线会再出现。</string>
-    <string name="ov_first_hint">悬浮小仪表：拖到下方 ✕ 可以关闭，点两下回到夜樱。</string>
+    <string name="ov_first_hint">悬浮小仪表：点一下回到夜樱，拖到下方 ✕ 可以关闭。</string>
     <string name="yz_about">夜樱以开源的 ReX（作者 xeno-hf，含实时调校）为基础，依 GPL-3.0 授权开源。监控只读资料；只有你在油图视窗切换 MAP、在「调校」页按「开始调校」、改调校密码或做 QB 烧录时，才会写入车上电脑。调校写入的功能来自 ReX，尚未经实车验证：先备份，停车状态下再调。</string>
     <string name="yz_source">原始码：github.com/UTAMYLOVE/rex</string>
     <string name="yz_conn_log">连线纪录</string>
@@ -666,4 +666,5 @@
     <string name="health_f_cold_rev_near">水温 %2$s °C 时就拉到 %1$s 转，差一点才完全热（70 °C）。问题不大，再等一下会更保护引擎。</string>
     <string name="set_dashmode">仪表模式（旧手机当副仪表）</string>
     <string name="set_dashmode_hint">给固定在车上的手机用。全萤幕；插著电（发动中）萤幕一直亮、亮度拉到最高；断电（熄火）后萤幕照系统的逾时时间自己关掉，再通电会自动亮起来。要搭配：夜樱保持开著不要关、萤幕锁定设成「无」、萤幕逾时设 15–30 秒。从萤幕边缘往内滑可以叫出系统列。</string>
+    <string name="rec_share_ai">给 AI 的精简档</string>
 </resources>

@@ -339,7 +339,7 @@
     <string name="set_monitor">モニター画面</string>
     <string name="set_overlay">フローティングメーター</string>
     <string name="set_overlay_grant">他のアプリの上に表示を許可</string>
-    <string name="set_overlay_hint">接続中に夜桜から離れると（ナビに切り替えたときなど）表示します。ドラッグで移動、下の ✕ へドラッグで閉じる。タップで 4 秒間透過、ダブルタップで夜桜を開きます。警告があると最後の行に一時的に表示します。</string>
+    <string name="set_overlay_hint">接続中に夜櫻を離れた（ナビに切り替えたなど）ときに表示します。ドラッグで移動、下の ✕ までドラッグで閉じる。タップで夜櫻に戻る。長押しで 4 秒間透明になり、下の地図を操作できます。</string>
     <string name="set_overlay_on">フローティングメーターを表示</string>
     <string name="set_overlay_perm">「他のアプリの上に表示」の許可が必要です。</string>
     <string name="set_overlay_rows">表示する 3 行</string>
@@ -393,7 +393,7 @@
     <string name="ov_nudge">フローティングメーターの権限が必要です</string>
     <string name="ov_allow">許可</string>
     <string name="ov_closed">フローティングメーターを閉じました。次回の接続でまた表示されます。</string>
-    <string name="ov_first_hint">フローティングメーター：下の ✕ へドラッグで閉じる、ダブルタップで夜桜を開きます。</string>
+    <string name="ov_first_hint">フローティングメーター：タップで夜櫻に戻る、下の ✕ までドラッグで閉じる。</string>
     <string name="yz_about">夜桜は xeno-hf 氏のオープンソースアプリ ReX（リアルタイムチューニングを含む）をもとにしており、GPL-3.0 で公開しています。モニターはデータを読むだけです。燃調マップ画面でマップを切り替えたとき、「チューニング」タブで開始したとき、チューニングパスワードの変更、QB 書き込みのときだけ ECU に書き込みます。書き込み機能は ReX 由来で実車未検証です。必ずバックアップし、停車した状態で行ってください。</string>
     <string name="yz_source">ソースコード：github.com/UTAMYLOVE/rex</string>
     <string name="yz_conn_log">接続ログ</string>
@@ -666,4 +666,5 @@
     <string name="health_f_cold_rev_near">水温 %2$s °C で %1$s rpm まで回しています。完全に暖まる（70 °C）少し手前です。大きな問題ではありませんが、もう少し待つとエンジンに優しくなります。</string>
     <string name="set_dashmode">メーターモード（古いスマホをサブメーターに）</string>
     <string name="set_dashmode_hint">車体に固定するスマホ用。全画面表示。充電中（エンジン始動中）は画面を常時点灯・最大輝度にし、給電が切れる（エンジン停止）とシステムのタイムアウトで自動消灯、再び給電されると画面が点きます。条件：夜櫻を開いたままにする、画面ロックを「なし」にする、画面タイムアウトを 15〜30 秒にする。画面の端からスワイプするとシステムバーが出ます。</string>
+    <string name="rec_share_ai">AI 用の軽量ファイル</string>
 </resources>

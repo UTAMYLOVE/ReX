@@ -356,7 +356,7 @@
     <string name="set_monitor">Monitor screen</string>
     <string name="set_overlay">Floating gauge</string>
     <string name="set_overlay_grant">Allow display over other apps</string>
-    <string name="set_overlay_hint">Shown while connected when you leave Yozakura (e.g. for navigation). Drag to move, drag onto the ✕ at the bottom to close; tap to make it see-through for 4 s; double-tap to open Yozakura. A warning temporarily takes over the last row.</string>
+    <string name="set_overlay_hint">Shown when you leave 夜櫻 while connected (for example to a navigation app). Drag to move, drag onto the ✕ at the bottom to close. Tap to go back to 夜櫻. Long-press to make it see-through for 4 seconds so you can tap the map underneath.</string>
     <string name="set_overlay_on">Show floating gauge</string>
     <string name="set_overlay_perm">Yozakura needs permission to display over other apps.</string>
     <string name="set_overlay_rows">Rows</string>
@@ -409,7 +409,7 @@
     <string name="ov_nudge">Floating gauge needs permission</string>
     <string name="ov_allow">Allow</string>
     <string name="ov_closed">Floating gauge closed. It comes back next time you connect.</string>
-    <string name="ov_first_hint">Floating gauge: drag it onto the ✕ at the bottom to close, double-tap to open Yozakura.</string>
+    <string name="ov_first_hint">Floating gauge: tap to go back to 夜櫻, drag onto ✕ at the bottom to close.</string>
     <string name="yz_about">Yozakura is based on the open-source app ReX by xeno-hf (live tuning included) and is released under GPL-3.0. Monitoring only reads data. It writes to the ECU only when you switch the map in the fuel-map window, press Start tuning on the Tune tab, change the tuning password or run a QB flash. The tuning writes come from ReX and have not been tested on a real bike: back up first and tune with the bike parked.</string>
     <string name="yz_source">Source code: github.com/UTAMYLOVE/rex</string>
     <string name="yz_conn_log">Connection log</string>
@@ -682,4 +682,5 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="health_f_cold_rev_near">Revved to %1$s rpm at %2$s °C, just before the engine was fully warm (70 °C). Not a problem, but waiting a little longer is kinder to it.</string>
     <string name="set_dashmode">Dash mode (spare phone as a gauge)</string>
     <string name="set_dashmode_hint">For a phone that stays on the bike. Full screen; while it is charging (engine running) the screen stays on at full brightness, and when power is cut (engine off) the screen turns off by itself after the system timeout. Plugging power back in wakes the screen. For this to work: leave 夜櫻 open, set the lock screen to None, and set the screen timeout to 15–30 seconds. Swipe from the edge to bring the system bars back.</string>
+    <string name="rec_share_ai">Small file for AI</string>
 </resources>
