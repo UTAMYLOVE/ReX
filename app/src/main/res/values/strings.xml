@@ -705,4 +705,10 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="ev_crank">Crank signal lost +%1$d</string>
     <string name="ev_fault">Fault code %1$s</string>
     <string name="ev_map">Fuel map MAP %1$d → %2$d</string>
+    <string name="lv_replay">▶ Replay</string>
+    <string name="lv_replay_title">Replay this ride?</string>
+    <string name="lv_replay_text">Replay disconnects from the ECU first, then runs this ride again on the gauge, waveform and channel list. When you are done, reconnect from the connection status at the top right.</string>
+    <string name="live_title">Live data</string>
+    <string name="live_button">Data</string>
+    <string name="live_replaying">Replaying a recorded ride</string>
 </resources>

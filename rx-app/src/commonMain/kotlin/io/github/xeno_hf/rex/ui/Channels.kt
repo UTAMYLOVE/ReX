@@ -64,7 +64,9 @@ fun ChannelsScreen() {
                 Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(d.name, fontSize = 14.sp)
+                            // 夜櫻：常見通道加中文名
+                            val zh = chLabel(d.name)
+                            if (zh != d.name) Column { Text(zh, fontSize = 14.sp); Text(d.name, fontSize = 10.sp, color = RxColors.muted) } else Text(d.name, fontSize = 14.sp)
                             Spacer(Modifier.width(6.dp))
                             if (d.name == "AFR_WBO2" && wboReady == false) Badge(stringResource(R.string.ch_sensor_not_ready), RxColors.warn)
                         }

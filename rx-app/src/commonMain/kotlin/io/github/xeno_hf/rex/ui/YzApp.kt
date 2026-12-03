@@ -132,6 +132,7 @@ private fun YzRoot(startTab: String?) {
     val open by repo.openRequest.collectAsState()
     var tab by rememberSaveable { mutableStateOf(YzTab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) } ?: YzTab.Monitor) }
     var showConnect by remember { mutableStateOf(false) }
+    var liveData by rememberSaveable { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var confirmEdit by remember { mutableStateOf(false) }
     // 改連線設定會重新連線：錄製中先確認（狀態視窗、設定頁、沒連線提示都走這裡）
@@ -145,6 +146,7 @@ private fun YzRoot(startTab: String?) {
         when (open) {
             Repo.OPEN_MAP -> tab = YzTab.Monitor
             Repo.OPEN_HEALTH -> tab = YzTab.Health
+            Repo.OPEN_MONITOR -> { tab = YzTab.Monitor; repo.openRequest.value = null }
         }
     }
 
@@ -159,8 +161,12 @@ private fun YzRoot(startTab: String?) {
     val content: @Composable () -> Unit = {
         when (tab) {
             YzTab.Monitor -> Box(Modifier.fillMaxSize()) {
-                MonitorScreen()
-                if (target == null) YzIdleHint(onSettings = editConnection)
+                if (liveData) YzLiveData { liveData = false } else {
+                    MonitorScreen()
+                    if (target == null) YzIdleHint(onSettings = editConnection)
+                    // ReX 的波形、通道（夜櫻配色）：左上角一個小鈕
+                    else YzLiveDataButton(Modifier.align(Alignment.TopStart)) { liveData = true }
+                }
             }
             YzTab.Health -> YzHealthTab()
             YzTab.Tune -> Box(Modifier.fillMaxSize()) { TuneScreen() }

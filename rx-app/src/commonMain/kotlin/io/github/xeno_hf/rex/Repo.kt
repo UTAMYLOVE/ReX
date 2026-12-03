@@ -172,6 +172,26 @@ class Repo(val platform: Platform) {
         done(msg)
     }
 
+    /** 夜櫻：把外部 log 存到重播資料夾（同 [importDemoLog]，但回傳存好的檔案），給「數據」頁的重播用。 */
+    suspend fun saveForReplay(fileName: String?, bytes: ByteArray): Path = withContext(Dispatchers.Default) {
+        val (name, data) = if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+            platform.unzipFirst(bytes) { it.endsWith(".loga", true) }?.let { (n, d) -> n.substringAfterLast('/') to d }
+                ?: error(Strings.get(R.string.err_zip_no_loga))
+        } else (fileName ?: "ride_${WallClock.nowMs()}.loga") to bytes
+        require(data.decodeToString(0, minOf(data.size, 64)).contains("aRacer")) { Strings.get(R.string.err_not_loga) }
+        val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").let { if (it.endsWith(".loga", true)) it else "$it.loga" }
+        val p = Path(demoLogsDir, safe)
+        Fs.writeBytes(p, data)
+        demoLogs.value = listDemoLogs()
+        p
+    }
+
+    /** 夜櫻：重播一份 log（ReX 的體驗模式：儀表、通道、波形照紀錄重跑），並切到監控分頁。 */
+    fun replay(log: Path) {
+        connect(Target.Demo(log))
+        openRequest.value = OPEN_MONITOR
+    }
+
     fun deleteDemoLog(f: Path) { Fs.delete(f); demoLogs.value = listDemoLogs() }
 
     val sessionsRoot: Path get() = Fs.mkdirs(platform.sessionsRoot)
@@ -1632,6 +1652,8 @@ class Repo(val platform: Platform) {
         const val USER_STOP_HOLD_MS = 30 * 60_000L
         const val OPEN_MAP = "map"
         const val OPEN_HEALTH = "health"
+        /** 夜櫻：切到監控分頁（開始重播紀錄之後）。 */
+        const val OPEN_MONITOR = "monitor"
         const val AI_FILE = "ai.txt"
         const val ALERT_MAP = 101
         const val ALERT_HEALTH = 102

@@ -199,11 +199,16 @@ fun YzHealthTab() {
     LaunchedEffect(refresh, rec, history.size) { list = withContext(Dispatchers.Default) { SessionDir.list(repo.sessionsRoot) } }
 
     dataDir?.let { d ->
-        androidx.compose.runtime.key(d) { LogViewerScreen(rideTitle(d.name), { repo.openLogView(d) }) { dataDir = null } }
+        androidx.compose.runtime.key(d) { LogViewerScreen(rideTitle(d.name), { repo.openLogView(d) }, onReplay = { dataDir = null; repo.replay(Path(d, "decoded.loga")) }) { dataDir = null } }
         return
     }
     extLog?.let { (n, b) ->
-        androidx.compose.runtime.key(b) { LogViewerScreen(n.substringBeforeLast('.'), { repo.openLogView(b) }) { extLog = null } }
+        androidx.compose.runtime.key(b) {
+            LogViewerScreen(n.substringBeforeLast('.'), { repo.openLogView(b) }, onReplay = {
+                extLog = null
+                scope.launch { runCatching { repo.saveForReplay(n, b) }.onSuccess { repo.replay(it) }.onFailure { Toasts.show(it.message ?: "") } }
+            }) { extLog = null }
+        }
         return
     }
     report?.let { d ->

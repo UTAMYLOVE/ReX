@@ -689,4 +689,10 @@
     <string name="ev_crank">クランク信号欠落 +%1$d</string>
     <string name="ev_fault">故障コード %1$s</string>
     <string name="ev_map">マップ MAP %1$d → %2$d</string>
+    <string name="lv_replay">▶ 再生</string>
+    <string name="lv_replay_title">この走行を再生しますか？</string>
+    <string name="lv_replay_text">再生すると ECU との接続を切り、この走行をメーター・波形・チャンネル一覧で再現します。終わったら右上の接続状態から再接続してください。</string>
+    <string name="live_title">ライブデータ</string>
+    <string name="live_button">データ</string>
+    <string name="live_replaying">記録を再生中</string>
 </resources>

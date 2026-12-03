@@ -689,4 +689,10 @@
     <string name="ev_crank">曲軸訊號遺失 +%1$d</string>
     <string name="ev_fault">故障碼 %1$s</string>
     <string name="ev_map">油圖 MAP %1$d → %2$d</string>
+    <string name="lv_replay">▶ 重播</string>
+    <string name="lv_replay_title">重播這趟？</string>
+    <string name="lv_replay_text">重播會先中斷跟 ECU 的連線，然後讓儀表、波形、通道照這趟紀錄重跑一次。看完從右上角的連線狀態重新連線。</string>
+    <string name="live_title">即時數據</string>
+    <string name="live_button">數據</string>
+    <string name="live_replaying">正在重播紀錄</string>
 </resources>

@@ -64,7 +64,7 @@ private val ZH = mapOf(
     LogView.OS_FC to "超轉斷油", "Fuel1.Dec_FC_En" to "收油斷油", "Mode1.Inj_Cut" to "停止噴油", "Mode1.Eng_Over_Heat" to "過熱",
 )
 
-private fun chLabel(name: String): String =
+internal fun chLabel(name: String): String =
     if (Strings.lang == Strings.Lang.ZH_HANT || Strings.lang == Strings.Lang.ZH_HANS) ZH[name] ?: name else name
 
 private val LANE_COLORS = listOf(Color.Unspecified, Color(0xFF1E88E5), Color(0xFF2E7D32), Color(0xFF8E24AA), Color(0xFFEF6C00), Color(0xFF00897B), Color(0xFF6D4C41), Color(0xFF546E7A))
@@ -75,7 +75,7 @@ private val CUT_RED = Color(0xFFE53935)
  * 下面是選的通道疊成幾條，可以左右拖、放大縮小，點一下看那一刻每個通道的值。旗標（斷油等）畫成紅色條。
  */
 @Composable
-internal fun LogViewerScreen(title: String, load: suspend () -> LogView, onBack: () -> Unit) {
+internal fun LogViewerScreen(title: String, load: suspend () -> LogView, onReplay: (() -> Unit)? = null, onBack: () -> Unit) {
     val repo = LocalRepo.current
     var view by remember { mutableStateOf<LogView?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
@@ -84,7 +84,21 @@ internal fun LogViewerScreen(title: String, load: suspend () -> LogView, onBack:
     }
     YzBack { onBack() }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        YzBackHeader(title, onBack)
+        var askReplay by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { YzBackHeader(title, onBack) }
+            // ReX 的體驗模式：把這趟照紀錄在儀表上重跑一次
+            if (onReplay != null) YzButton(stringResource(R.string.lv_replay)) {
+                if (repo.target.value is io.github.xeno_hf.rex.Target.Ecu) askReplay = true else onReplay()
+            }
+        }
+        if (askReplay) AlertDialog(
+            onDismissRequest = { askReplay = false }, containerColor = RxColors.card,
+            title = { Text(stringResource(R.string.lv_replay_title)) },
+            text = { Text(stringResource(R.string.lv_replay_text), fontSize = 13.sp, lineHeight = 19.sp) },
+            confirmButton = { TextButton(onClick = { askReplay = false; onReplay?.invoke() }) { Text(stringResource(R.string.lv_replay)) } },
+            dismissButton = { TextButton(onClick = { askReplay = false }) { Text(stringResource(R.string.cancel)) } },
+        )
         val v = view
         when {
             err != null -> { Text(stringResource(R.string.lv_err, err ?: ""), color = RxColors.danger, fontSize = 13.sp); return@Column }

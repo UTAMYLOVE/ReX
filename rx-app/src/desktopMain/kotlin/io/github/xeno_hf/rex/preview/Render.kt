@@ -129,6 +129,11 @@ fun main(args: Array<String>) {
         shot("logviewer_day", 412, 1500, ThemeChoice.NIPPON, cruise, steady, wait = 1500) {
             io.github.xeno_hf.rex.ui.LogViewerScreen("12/03 23:23", { repo.openLogView(bytes) }) {}
         }
+        repo.setTheme(ThemeChoice.YOZAKURA)
+        shot("livedata_scope", 412, 892, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { io.github.xeno_hf.rex.ui.YzLiveData {} }
+        shot("monitor_with_data_btn", 412, 892, ThemeChoice.YOZAKURA, cruise, steady, wait = 800) { YozakuraApp(repo, startTab = "Monitor") }
+        repo.setTheme(ThemeChoice.NIPPON)
+        shot("livedata_day", 412, 892, ThemeChoice.NIPPON, cruise, steady, wait = 800) { io.github.xeno_hf.rex.ui.YzLiveData {} }
         return
     }
     // 調校畫面：用 XenoBrex 的示範定義檔（人工編的，不是 aRacer 的資料）做一份假的調校工作。-Prx.tune=<sample/definitions>
