@@ -711,4 +711,35 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="live_title">Live data</string>
     <string name="live_button">Data</string>
     <string name="live_replaying">Replaying a recorded ride</string>
+    <string name="tr_title">Setup report</string>
+    <string name="tr_note">This ride's setup</string>
+    <string name="tr_note_hint">e.g. rollers 12 g, centre spring 1000</string>
+    <string name="tr_compare">Compare with</string>
+    <string name="tr_none">None</string>
+    <string name="tr_col_base">Before</string>
+    <string name="tr_col_this">This ride</string>
+    <string name="tr_col_diff">Change</string>
+    <string name="tr_sec_cruise">Cruising rpm (small throttle, steady speed)</string>
+    <string name="tr_high">Time above %1$s rpm while moving</string>
+    <string name="tr_sec_wot">Full throttle</string>
+    <string name="tr_settle">Settled rpm (60–100 km/h)</string>
+    <string name="tr_top">Highest rpm</string>
+    <string name="tr_cut">Hitting the rev limiter</string>
+    <string name="tr_cut_value">%1$s s · %2$d×</string>
+    <string name="tr_accel">%1$d→%2$d km/h</string>
+    <string name="tr_wot_at">at %1$d–%2$d km/h</string>
+    <string name="tr_no_wot">No full throttle in this ride, so these are empty.</string>
+    <string name="tr_no_data">Not enough steady cruising to measure.</string>
+    <string name="tr_sec_launch">Full-throttle pull-away</string>
+    <string name="tr_launches">Times</string>
+    <string name="tr_dips">Most rpm fall-backs in one pull-away</string>
+    <string name="tr_dips_hint">0–1 is a clean pull-away. 2 or more means it stumbles before it goes.</string>
+    <string name="tr_dips_warn">This setup stumbles when pulling away at full throttle. It may be the clutch, or the fuel at low rpm and high load.</string>
+    <string name="tr_sec_idle">Idle</string>
+    <string name="tr_idle">Warm idle rpm</string>
+    <string name="tr_speed_gps">Speeds are from the phone GPS (true speed).</string>
+    <string name="tr_speed_ecu">No GPS in this ride: speeds are the ECU's, which may read higher than true speed.</string>
+    <string name="tr_footer">To compare setups fairly: same road, same direction, engine warm. Green = better for a quiet street setup (lower rpm, less limiter, quicker), red = worse.</string>
+    <string name="tr_kpi_cruise">Cruise at %1$d km/h</string>
+    <string name="tr_kpi_settle">Full-throttle rpm</string>
 </resources>

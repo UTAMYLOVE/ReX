@@ -75,7 +75,7 @@ fun main(args: Array<String>) {
         "整體狀況正常。水溫在長上坡時短暫到 117 °C，建議檢查冷卻液量與水箱散熱片是否被堵住；空燃比與電壓都在正常範圍。")
     fakeRide("ECU_20261115_191200", 95, EngineHealth.Level.OK, emptyList(), null)
 
-    fun shot(name: String, w: Int, h: Int, theme: ThemeChoice, l: Live, times: List<Long>, wait: Long = 400, content: @androidx.compose.runtime.Composable () -> Unit) {
+    fun shot(name: String, w: Int, h: Int, theme: ThemeChoice, l: Live, times: List<Long>, wait: Long = 400, between: Long = 0, content: @androidx.compose.runtime.Composable () -> Unit) {
         repo.live.value = l
         val density = 2f
         val scene = ImageComposeScene((w * density).toInt(), (h * density).toInt(), Density(density)) {
@@ -85,7 +85,7 @@ fun main(args: Array<String>) {
         }
         var img = scene.render(0)
         Thread.sleep(wait)
-        for (t in times) img = scene.render(t * 1_000_000)
+        for (t in times) { img = scene.render(t * 1_000_000); if (between > 0) Thread.sleep(between) }
         File(out, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         scene.close()
         println(File(out, "$name.png").path)
@@ -119,6 +119,24 @@ fun main(args: Array<String>) {
     }
     val steady = listOf(20L, 40L, 60L)
     // 數據頁：-Prx.lvlog=<某個 .loga>
+    // 調車報告：-Prx.lvlog=<這趟.loga>:<對照.loga>（兩個檔）
+    System.getProperty("rx.lvlog")?.takeIf { ':' in it }?.let { both ->
+        val (a, b) = both.split(':')
+        val root = File(out, "data/sessions")
+        root.listFiles()?.forEach { it.deleteRecursively() }
+        fun put(name: String, src: String, note: String) { val d = File(root, name).apply { mkdirs() }; File(src).copyTo(File(d, "decoded.loga"), true); File(d, "meta.json").writeText("{\n  \"rounds\": 1,\n  \"frames\": 1\n}\n"); File(d, "note.txt").writeText(note) }
+        put("ECU_20261203_232324", a, "珠子 現況"); put("ECU_20261118_140128", b, "珠子 現況（白天）")
+        // 先把兩趟的報告算好存起來：畫面一開就讀得到
+        kotlinx.coroutines.runBlocking { root.listFiles()!!.forEach { repo.tuneReport(Path(it.path)) } }
+        for (th in listOf(ThemeChoice.YOZAKURA, ThemeChoice.NIPPON)) {
+            repo.setTheme(th)
+            // 兩份報告先後在背景算：多畫幾幀、每幀之間等一下，讓它們都載進來
+            shot("tunereport_" + th.name.lowercase(), 412, 1380, th, cruise, steady, wait = 2500) {
+                io.github.xeno_hf.rex.ui.TuneReportScreen(Path(File(root, "ECU_20261203_232324").path)) {}
+            }
+        }
+        return
+    }
     System.getProperty("rx.lvlog")?.let { f ->
         val bytes = File(f).readBytes()
         repo.setTheme(ThemeChoice.YOZAKURA)

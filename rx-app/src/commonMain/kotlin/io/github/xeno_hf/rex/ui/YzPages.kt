@@ -183,6 +183,7 @@ fun YzHealthTab() {
     var report by remember { mutableStateOf<Path?>(null) }
     // 夜櫻「數據」頁：一趟紀錄，或從檔案打開的外部 log（夜櫻、ReX、XTune 的都可以）
     var dataDir by remember { mutableStateOf<Path?>(null) }
+    var tuneDir by remember { mutableStateOf<Path?>(null) }
     var extLog by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     val pickLog = rememberFilePicker { name, bytes -> extLog = (name ?: "log") to bytes }
     val scope = rememberCoroutineScope()
@@ -198,6 +199,10 @@ fun YzHealthTab() {
     }
     LaunchedEffect(refresh, rec, history.size) { list = withContext(Dispatchers.Default) { SessionDir.list(repo.sessionsRoot) } }
 
+    tuneDir?.let { d ->
+        androidx.compose.runtime.key(d) { TuneReportScreen(d) { tuneDir = null } }
+        return
+    }
     dataDir?.let { d ->
         androidx.compose.runtime.key(d) { LogViewerScreen(rideTitle(d.name), { repo.openLogView(d) }, onReplay = { dataDir = null; repo.replay(Path(d, "decoded.loga")) }) { dataDir = null } }
         return
@@ -266,8 +271,10 @@ fun YzHealthTab() {
                         Text(aiPlain(ai).replace('\n', ' '), fontSize = 13.sp, color = RxColors.text, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
                     }
                 }
-                if (!live) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // 按鈕多了：自動換行
+                if (!live) FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.health_title), primary = true) { report = s.dir }
+                    if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.tr_title)) { tuneDir = s.dir }
                     if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.lv_title)) { dataDir = s.dir }
                     YzButton(stringResource(R.string.rec_share_public)) { confirmShare = s }
                     if (Fs.size(Path(s.dir, "decoded.loga")) > 0) YzButton(stringResource(R.string.rec_share_ai)) {
@@ -277,7 +284,6 @@ fun YzHealthTab() {
                                 .onFailure { Toasts.show(it.message ?: "Share failed") }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     TextButton(onClick = { confirmDelete = s }) { Text(stringResource(R.string.delete), color = Yz.danger, fontWeight = FontWeight.Bold) }
                 }
             }

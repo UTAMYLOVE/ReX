@@ -950,6 +950,22 @@ class Repo(val platform: Platform) {
         path
     }
 
+    /** 夜櫻「調車報告」：算過就存在那趟的資料夾裡（[rx.session.RideTune.FILE]），下次、拿來比較時直接讀。 */
+    suspend fun tuneReport(dir: Path): rx.session.RideTune.Report = withContext(Dispatchers.Default) {
+        val cache = Path(dir, rx.session.RideTune.FILE)
+        if (Fs.exists(cache)) runCatching { rx.session.RideTune.decode(Fs.readText(cache)) }.getOrNull()?.let { return@withContext it }
+        val f = Path(dir, "decoded.loga")
+        require(Fs.size(f) > 0) { Strings.get(R.string.health_err_nofile) }
+        val r = rx.session.RideTune.analyze(readLoga(f, Fs.size(f), rx.session.LogView::keep))
+        // 還在錄的那一趟不存（資料還在長）
+        if (recording.value?.dir != dir) runCatching { Fs.writeText(cache, rx.session.RideTune.encode(r)) }
+        r
+    }
+
+    /** 這趟的設定備註（使用者自己寫：珠子幾克、換了什麼），比較時認得出是哪一組。 */
+    fun rideNote(dir: Path): String = Path(dir, "note.txt").let { if (Fs.exists(it)) runCatching { Fs.readText(it).trim() }.getOrDefault("") else "" }
+    fun setRideNote(dir: Path, text: String) { runCatching { Fs.writeText(Path(dir, "note.txt"), text.take(200)) } }
+
     /** 夜櫻「數據」頁：讀一趟錄製（資料夾裡的 decoded.loga）。 */
     suspend fun openLogView(dir: Path): rx.session.LogView = withContext(Dispatchers.Default) {
         val f = Path(dir, "decoded.loga")
