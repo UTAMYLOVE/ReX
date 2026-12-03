@@ -712,7 +712,7 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="live_button">Data</string>
     <string name="live_replaying">Replaying a recorded ride</string>
     <string name="tr_title">Setup report</string>
-    <string name="tr_note">This ride's setup</string>
+    <string name="tr_note">This ride\'s setup</string>
     <string name="tr_note_hint">e.g. rollers 12 g, centre spring 1000</string>
     <string name="tr_compare">Compare with</string>
     <string name="tr_none">None</string>
@@ -738,7 +738,7 @@ The numbers in the cells stay the same, but they now apply at different rpm or l
     <string name="tr_sec_idle">Idle</string>
     <string name="tr_idle">Warm idle rpm</string>
     <string name="tr_speed_gps">Speeds are from the phone GPS (true speed).</string>
-    <string name="tr_speed_ecu">No GPS in this ride: speeds are the ECU's, which may read higher than true speed.</string>
+    <string name="tr_speed_ecu">No GPS in this ride: speeds are the ECU\'s, which may read higher than true speed.</string>
     <string name="tr_footer">To compare setups fairly: same road, same direction, engine warm. Green = better for a quiet street setup (lower rpm, less limiter, quicker), red = worse.</string>
     <string name="tr_kpi_cruise">Cruise at %1$d km/h</string>
     <string name="tr_kpi_settle">Full-throttle rpm</string>
